@@ -88,12 +88,23 @@ export function createA2mcpRouter(): Router {
       const chain = String(req.body?.chain ?? "ethereum").trim().toLowerCase();
       const paymentId = req.body?.paymentId ? String(req.body.paymentId).trim() : undefined;
 
-      if (!/^[A-Za-z0-9]{20,64}$/.test(tokenAddress.replace(/^0x/, ""))) {
-        return res.status(400).json({ error: "tokenAddress missing or malformed" });
+      const validToken = /^[A-Za-z0-9]{20,64}$/.test(tokenAddress.replace(/^0x/, ""));
+      const validChain = CHAINS.has(chain);
+
+      // Payment-required comes FIRST: a bare/underspecified unpaid POST gets a
+      // 402 with the terms (endpoint probes included), not a 400.
+      if (!paymentId && (!validToken || !validChain)) {
+        return res.status(402).json({
+          error: "payment required",
+          service: SERVICE_NAME,
+          amount: FEE_USDT,
+          symbol: "USDT",
+          payment: "OKX Agent Payments Protocol (a2a-pay payment link)",
+          howTo: `POST this path with {"tokenAddress":"0x…","chain":"ethereum|solana|…"} to receive a paymentId; pay it; then POST again with the paymentId to redeem the snapshot`,
+        });
       }
-      if (!CHAINS.has(chain)) {
-        return res.status(400).json({ error: `unsupported chain '${chain}'`, supported: [...CHAINS] });
-      }
+      if (!validToken) return res.status(400).json({ error: "tokenAddress missing or malformed" });
+      if (!validChain) return res.status(400).json({ error: `unsupported chain '${chain}'`, supported: [...CHAINS] });
 
       // ---- no payment yet → issue a charge, reply 402 with terms ----
       if (!paymentId) {

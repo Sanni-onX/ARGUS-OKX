@@ -155,6 +155,11 @@ function wsAuthorized(req: http.IncomingMessage): boolean {
 
 if (DASH_TOKEN) {
   app.use((req, res, next) => {
+    // Unauthenticated visitors to the root get the public service manifest
+    // (endpoint validators probe the bare domain); operators use /?token=….
+    if (req.path === "/" && !req.query.token && cookieToken(req.headers.cookie) !== DASH_TOKEN) {
+      return res.redirect("/a2mcp");
+    }
     if (req.query.token === DASH_TOKEN) {
       // Secure only when the client actually connected over HTTPS (Railway
       // terminates TLS and forwards x-forwarded-proto).
