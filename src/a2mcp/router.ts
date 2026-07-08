@@ -72,6 +72,9 @@ export function createA2mcpRouter(): Router {
   router.use(express.json());
 
   router.get("/a2mcp", manifest);
+  // Marketplace endpoint validators GET the registered URL — answer with the
+  // service manifest (the paid flow itself is POST on the same path).
+  router.get("/v1/token-snapshot", manifest);
 
   router.get("/healthz", async (_req, res) => {
     const status = await runOnchainos(["wallet", "status"], 20_000);
