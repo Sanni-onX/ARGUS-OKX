@@ -16,6 +16,7 @@ import {
   bodyHealth,
   getMyAgents,
   pendingDecisions,
+  runOnchainos,
   taskSearch,
   searchAgents,
   type TaskRow,
@@ -138,6 +139,14 @@ export async function senseOnce(): Promise<SenseReport> {
   }
   const agentId = snap.aspAgentId;
 
+  // 2b. Online heartbeat — reports ARGUS as online to the marketplace (XLayer = 196).
+  try {
+    const hb = await runOnchainos(["agent", "heartbeat", "--chain-index", "196"], 30_000);
+    report.notes.push(hb.ok ? "heartbeat: online" : "heartbeat: failed");
+  } catch {
+    report.notes.push("heartbeat: failed");
+  }
+
   // 3. Pending decisions — anything waiting on us?
   try {
     const dec = await pendingDecisions();
@@ -181,6 +190,9 @@ export async function senseOnce(): Promise<SenseReport> {
   }
 
   // 5. Open marketplace feed — new tasks matching our services?
+  // First pass after a fresh start is a BASELINE: record what exists without
+  // waking the brain, so a redeploy doesn't stampede on pre-existing tasks.
+  const baseline = snap.knownTaskIds.length === 0;
   try {
     const { tasks } = await taskSearch(agentId, { status: "0" });
     const known = new Set(snap.knownTaskIds);
@@ -192,6 +204,7 @@ export async function senseOnce(): Promise<SenseReport> {
       const recipeMatches = findRecipes(taskText(t));
       if (keywordHit || recipeMatches.length > 0) {
         matched++;
+        if (baseline) continue; // observed, recorded, not acted on
         report.wake.push({
           kind: "new_matching_task",
           detail: `new task ${t.jobId}: "${t.title ?? "untitled"}" (${t.tokenAmount ?? "?"} ${t.tokenSymbol ?? ""})`,
@@ -203,7 +216,9 @@ export async function senseOnce(): Promise<SenseReport> {
       }
     }
     snap.knownTaskIds = [...tasks.map((t) => t.jobId), ...snap.knownTaskIds].slice(0, 500);
-    report.notes.push(`open tasks: ${tasks.length} (${fresh.length} new, ${matched} matching)`);
+    report.notes.push(
+      `open tasks: ${tasks.length} (${fresh.length} new, ${matched} matching${baseline ? ", baseline — no wakes" : ""})`,
+    );
   } catch {
     report.notes.push("task feed: check failed");
   }

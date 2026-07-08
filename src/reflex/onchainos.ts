@@ -95,6 +95,47 @@ export async function bodyHealth(): Promise<BodyHealth> {
 }
 
 // ---------------------------------------------------------------------------
+// Wallet session — needed by payment calls; cloud containers boot sessionless.
+// ---------------------------------------------------------------------------
+export async function walletLogin(): Promise<boolean> {
+  const login = await runOnchainos(["wallet", "login"], 60_000); // silent AK login from env creds
+  if (!login.ok) {
+    console.error("wallet login failed:", login.error);
+    if (login.stdout.trim()) console.error("  login stdout:", login.stdout.trim().slice(0, 800));
+    if (login.stderr.trim()) console.error("  login stderr:", login.stderr.trim().slice(0, 800));
+  }
+  return login.ok;
+}
+
+export async function ensureWalletSession(): Promise<void> {
+  const present = (k: string) => (process.env[k] ? "set" : "MISSING");
+  console.log(
+    `credentials in env: OKX_API_KEY=${present("OKX_API_KEY")} OKX_SECRET_KEY=${present("OKX_SECRET_KEY")} OKX_PASSPHRASE=${present("OKX_PASSPHRASE")}`,
+  );
+  const version = await runOnchainos(["--version"], 20_000);
+  console.log(`onchainos: ${version.ok ? version.stdout.trim() : `NOT RUNNABLE — ${version.error}`}`);
+
+  const status = await runOnchainos(["wallet", "status"], 30_000);
+  if (status.json?.data?.loggedIn === true || status.json?.loggedIn === true) return;
+  console.log("no wallet session — logging in with API-key credentials…");
+  if (!(await walletLogin())) {
+    throw new Error("cannot establish wallet session (see login stdout/stderr above)");
+  }
+}
+
+const AUTH_ERROR = /jwt|token.*(verify|expired)|unauthor|not logged in|login/i;
+
+/** Run a payment/wallet CLI call; on an auth-shaped failure, re-login and retry once. */
+export async function paymentCli(args: string[], timeoutMs = 60_000): Promise<CliResult> {
+  let result = await runOnchainos(args, timeoutMs);
+  if (!result.ok && AUTH_ERROR.test(`${result.error ?? ""} ${result.stderr}`)) {
+    console.log("payment call hit auth error — re-establishing wallet session…");
+    if (await walletLogin()) result = await runOnchainos(args, timeoutMs);
+  }
+  return result;
+}
+
+// ---------------------------------------------------------------------------
 // Read-only sensors (commands from okx-agent-task/_shared/cli-reference.md and
 // okx-agent-identity/references/discover.md)
 // ---------------------------------------------------------------------------

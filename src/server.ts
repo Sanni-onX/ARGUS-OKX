@@ -6,7 +6,10 @@ import { WebSocketServer, WebSocket } from "ws";
 import { runBrainTurn } from "./agent/brain.js";
 import { wakePrompt } from "./agent/prompts.js";
 import { CONFIG, PATHS } from "./config.js";
+import { createA2mcpRouter } from "./a2mcp/router.js";
+import { ensureCommsReady } from "./comms/bootstrap.js";
 import { listRecipes } from "./recipes/store.js";
+import { ensureWalletSession } from "./reflex/onchainos.js";
 import { createSentinel, type SenseReport, type WakeReason } from "./reflex/sentinel.js";
 import {
   loadDossiers,
@@ -16,7 +19,9 @@ import {
   trackRecord,
 } from "./intel/store.js";
 
-const PORT = Number(process.env.ARGUS_UI_PORT ?? 8787);
+const PORT = Number(process.env.PORT ?? process.env.ARGUS_UI_PORT ?? 8787);
+const CLOUD = process.env.ARGUS_CLOUD === "1";
+const DASH_TOKEN = process.env.ARGUS_DASHBOARD_TOKEN ?? "";
 
 // ---------------------------------------------------------------------------
 // Single-flight lock: the brain runs one turn at a time (chat or wake).
@@ -127,6 +132,44 @@ function sentinelState() {
 // ---------------------------------------------------------------------------
 const app = express();
 app.use(express.json());
+
+// Public, unauthenticated surface: the pay-per-call storefront + health.
+app.use(createA2mcpRouter());
+
+// Everything below (dashboard, APIs, WebSocket) is operator-only when a
+// dashboard token is configured: /?token=<secret> once → HttpOnly cookie.
+function cookieToken(cookieHeader: string | undefined): string | undefined {
+  return cookieHeader
+    ?.split(";")
+    .map((c) => c.trim())
+    .find((c) => c.startsWith("argus_token="))
+    ?.slice("argus_token=".length);
+}
+
+function wsAuthorized(req: http.IncomingMessage): boolean {
+  if (!DASH_TOKEN) return true;
+  if (cookieToken(req.headers.cookie) === DASH_TOKEN) return true;
+  const url = new URL(req.url ?? "/", "http://x");
+  return url.searchParams.get("token") === DASH_TOKEN;
+}
+
+if (DASH_TOKEN) {
+  app.use((req, res, next) => {
+    if (req.query.token === DASH_TOKEN) {
+      // Secure only when the client actually connected over HTTPS (Railway
+      // terminates TLS and forwards x-forwarded-proto).
+      const https = req.secure || req.headers["x-forwarded-proto"] === "https";
+      res.setHeader(
+        "Set-Cookie",
+        `argus_token=${DASH_TOKEN}; HttpOnly; Path=/; SameSite=Strict${https ? "; Secure" : ""}; Max-Age=604800`,
+      );
+      return req.path === "/" && Object.keys(req.query).length === 1 ? res.redirect("/") : next();
+    }
+    if (cookieToken(req.headers.cookie) === DASH_TOKEN) return next();
+    res.status(401).send("ARGUS operator console — open /?token=<your ARGUS_DASHBOARD_TOKEN> to sign in.");
+  });
+}
+
 app.use(express.static(path.join(CONFIG.rootDir, "public")));
 
 app.get("/api/status", (_req, res) => {
@@ -173,7 +216,11 @@ app.get("/api/memory", (_req, res) => {
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: "/ws" });
 
-wss.on("connection", (ws) => {
+wss.on("connection", (ws, req) => {
+  if (!wsAuthorized(req)) {
+    ws.close(4401, "unauthorized");
+    return;
+  }
   clients.add(ws);
   ws.send(
     JSON.stringify({
@@ -208,8 +255,23 @@ wss.on("connection", (ws) => {
   ws.on("close", () => clients.delete(ws));
 });
 
+// ---------------------------------------------------------------------------
+// Boot. In cloud mode (ARGUS_CLOUD=1) the process is the whole agent:
+// wallet session, A2A comms presence, sentinel autostart, storefront, console.
+// ---------------------------------------------------------------------------
+if (CLOUD) {
+  await ensureWalletSession(); // fatal without credentials — crash loop beats silent zombie
+  const comms = await ensureCommsReady();
+  console.log(`comms: ${JSON.stringify(comms.steps)}${comms.detail ? ` — ${comms.detail}` : ""}`);
+  if (!comms.ready) console.warn("A2A comms NOT ready — marketplace chat inbound will not work until fixed.");
+  sentinel.start();
+  console.log("sentinel: started (cloud mode)");
+  if (!DASH_TOKEN) console.warn("ARGUS_DASHBOARD_TOKEN not set — dashboard is UNPROTECTED.");
+  if (!process.env.ANTHROPIC_API_KEY) console.warn("ANTHROPIC_API_KEY not set — brain wakes will fail in the cloud.");
+}
+
 server.listen(PORT, () => {
-  console.log(`ARGUS dashboard → http://localhost:${PORT}`);
+  console.log(`ARGUS ${CLOUD ? "(cloud mode) " : ""}→ listening on :${PORT}`);
   console.log(
     `strong: ${CONFIG.model} | fast: ${CONFIG.fastModel} | sentinel poll: ${CONFIG.pollMinutes}m (free lane)`,
   );

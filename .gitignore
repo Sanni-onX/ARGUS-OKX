@@ -4,6 +4,5 @@ dist/
 data/
 *.log
 .DS_Store
-# third-party skills — reinstall with `npx skills add okx/onchainos-skills` (see skills-lock.json)
-.agents/
+# vendored OKX skills live in .agents/skills (committed for reproducible container builds)
 .claude/
