@@ -36,16 +36,33 @@ const ISSUED_FILE = path.join(CONFIG.dataDir, "a2mcp-issued.json");
 // ---------------------------------------------------------------------------
 async function walletLogin(): Promise<boolean> {
   const login = await runOnchainos(["wallet", "login"], 60_000); // silent AK login from env creds
-  if (!login.ok) console.error("wallet login failed:", login.error ?? login.stderr);
+  if (!login.ok) {
+    console.error("wallet login failed:", login.error);
+    if (login.stdout.trim()) console.error("  login stdout:", login.stdout.trim().slice(0, 800));
+    if (login.stderr.trim()) console.error("  login stderr:", login.stderr.trim().slice(0, 800));
+  }
   return login.ok;
 }
 
 async function ensureWalletSession(): Promise<void> {
+  // Diagnostic: which credentials the container actually sees (never the values).
+  const present = (k: string) => (process.env[k] ? "set" : "MISSING");
+  console.log(
+    `credentials in env: OKX_API_KEY=${present("OKX_API_KEY")} OKX_SECRET_KEY=${present("OKX_SECRET_KEY")} OKX_PASSPHRASE=${present("OKX_PASSPHRASE")}`,
+  );
+  const version = await runOnchainos(["--version"], 20_000);
+  console.log(`onchainos: ${version.ok ? version.stdout.trim() : `NOT RUNNABLE — ${version.error}`}`);
+
   const status = await runOnchainos(["wallet", "status"], 30_000);
   if (status.json?.data?.loggedIn === true || status.json?.loggedIn === true) return;
+  if (!status.ok) {
+    console.error("wallet status failed:", status.error);
+    if (status.stdout.trim()) console.error("  status stdout:", status.stdout.trim().slice(0, 800));
+    if (status.stderr.trim()) console.error("  status stderr:", status.stderr.trim().slice(0, 800));
+  }
   console.log("no wallet session — logging in with API-key credentials…");
   if (!(await walletLogin())) {
-    throw new Error("cannot establish wallet session (check OKX_API_KEY/SECRET_KEY/PASSPHRASE)");
+    throw new Error("cannot establish wallet session (see login stdout/stderr above)");
   }
 }
 
