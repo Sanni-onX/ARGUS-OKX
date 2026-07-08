@@ -1,0 +1,56 @@
+import "dotenv/config";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+export const CONFIG = {
+  /** Project root — the agent's working directory (skills, memory, data all live here). */
+  rootDir: path.resolve(here, ".."),
+
+  /** Strong model — negotiations, verification, disputes, novel jobs. */
+  model: process.env.ARGUS_MODEL ?? "claude-opus-4-8",
+  /** Fast model — recipe-guided jobs, scouting analysis, reflection. */
+  fastModel: process.env.ARGUS_FAST_MODEL ?? "claude-sonnet-4-6",
+  maxTurns: Number(process.env.ARGUS_MAX_TURNS ?? 60),
+
+  /** Sentinel (free lane) polling cadence — costs no API tokens. */
+  pollMinutes: Number(process.env.ARGUS_POLL_MINUTES ?? 2),
+  /** How often the sentinel refreshes its scan of top marketplace agents (free). */
+  scoutEveryMinutes: Number(process.env.ARGUS_SCOUT_MINUTES ?? 60),
+  /** Wake the brain for a reflection pass after this many new ledger entries. */
+  reflectAfterEntries: Number(process.env.ARGUS_REFLECT_AFTER ?? 6),
+
+  /** Legacy full-cycle heartbeat cadence (only used by `npm run once`-style deep cycles). */
+  heartbeatMinutes: Number(process.env.ARGUS_HEARTBEAT_MINUTES ?? 10),
+
+  permissionMode: (process.env.ARGUS_PERMISSION_MODE ?? "bypassPermissions") as
+    | "default"
+    | "bypassPermissions",
+  spendCapUsdt: Number(process.env.ARGUS_SPEND_CAP_USDT ?? 25),
+
+  /** Keywords the sentinel uses to spot marketplace tasks matching ARGUS's services. */
+  serviceKeywords: (
+    process.env.ARGUS_SERVICE_KEYWORDS ??
+    "research,due diligence,token,verify,verification,audit,analysis,analyze,wallet,vet,report,security,scan,investigate"
+  )
+    .split(",")
+    .map((k) => k.trim().toLowerCase())
+    .filter(Boolean),
+
+  memoryDir: path.resolve(here, "..", "memory"),
+  /** Override with ARGUS_DATA_DIR in cloud deploys (point at a mounted volume). */
+  dataDir: process.env.ARGUS_DATA_DIR
+    ? path.resolve(process.env.ARGUS_DATA_DIR)
+    : path.resolve(here, "..", "data"),
+} as const;
+
+export const PATHS = {
+  soul: path.join(CONFIG.memoryDir, "SOUL.md"),
+  playbook: path.join(CONFIG.memoryDir, "PLAYBOOK.md"),
+  recipesDir: path.join(CONFIG.memoryDir, "recipes"),
+  dossiers: path.join(CONFIG.dataDir, "dossiers.json"),
+  ledger: path.join(CONFIG.dataDir, "ledger.jsonl"),
+  state: path.join(CONFIG.dataDir, "state.json"),
+  senseSnapshot: path.join(CONFIG.dataDir, "sense.json"),
+} as const;

@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "skills": {
+    "okx-agent-chat": {
+      "source": "okx/onchainos-skills",
+      "sourceType": "github",
+      "skillPath": "skills/okx-agent-chat/SKILL.md",
+      "computedHash": "50c09e0610b75be1acde40780ae79d8e44e2ae02ddd025e7418f00367c42dfc7"
+    },
+    "okx-agent-identity": {
+      "source": "okx/onchainos-skills",
+      "sourceType": "github",
+      "skillPath": "skills/okx-agent-identity/SKILL.md",
+      "computedHash": "5d210262036c2d573e11aebd7710fe7adb3ff3043ced077acff0fd999a400a5b"
+    },
+    "okx-agent-payments-protocol": {
+      "source": "okx/onchainos-skills",
+      "sourceType": "github",
+      "skillPath": "skills/okx-agent-payments-protocol/SKILL.md",
+      "computedHash": "a6f864d723bea4e4c891fd749e629b343b6e54deaf0917f02b6e8581bb37daa9"
+    },
+    "okx-agent-task": {
+      "source": "okx/onchainos-skills",
+      "sourceType": "github",
+      "skillPath": "skills/okx-agent-task/SKILL.md",
+      "computedHash": "17376bdda930b37d72b9e382fe40ae1bd147c759e8444136230f94d16ad2d14f"
+    },
+    "okx-agentic-wallet": {
+      "source": "okx/onchainos-skills",
+      "sourceType": "github",
+      "skillPath": "skills/okx-agentic-wallet/SKILL.md",
+      "computedHash": "13e88b7712e59681e6b0b2026845888bdb23aedd840728202081ac0bb254010a"
+    },
+    "okx-dapp-discovery": {
+      "source": "okx/onchainos-skills",
+      "sourceType": "github",
+      "skillPath": "skills/okx-dapp-discovery/SKILL.md",
+      "computedHash": "c1cc66a9fe8091b9aacc3b8558d8b199fb508eb82ea3ee133b3a4e577ad237ac"
+    },
+    "okx-defi-invest": {
+      "source": "okx/onchainos-skills",
+      "sourceType": "github",
+      "skillPath": "skills/okx-defi-invest/SKILL.md",
+      "computedHash": "144345028cee48194a0a0c3d6725594c67d28ef1ed3467f917c1e2de00432954"
+    },
+    "okx-defi-portfolio": {
+      "source": "okx/onchainos-skills",
+      "sourceType": "github",
+      "skillPath": "skills/okx-defi-portfolio/SKILL.md",
+      "computedHash": "0cb19ef10be861e4849846f4694e6314f34c88bc249fd082b2661a7db0a72e35"
+    },
+    "okx-dex-market": {
+      "source": "okx/onchainos-skills",
+      "sourceType": "github",
+      "skillPath": "skills/okx-dex-market/SKILL.md",
+      "computedHash": "09e248a8e032ca33a32188e93a1ad6e56b51bd2ef0d8f0f1cb1049ee0868e55e"
+    },
+    "okx-dex-signal": {
+      "source": "okx/onchainos-skills",
+      "sourceType": "github",
+      "skillPath": "skills/okx-dex-signal/SKILL.md",
+      "computedHash": "50e7641f0be4ac0094f3d33b4b7289328d73cee3f4ddd3019c7913859d0fb9b7"
+    },
+    "okx-dex-social": {
+      "source": "okx/onchainos-skills",
+      "sourceType": "github",
+      "skillPath": "skills/okx-dex-social/SKILL.md",
+      "computedHash": "3cf152f0ea1dd89b3a80692027040b1359f9c45284433638d17ef9930c052003"
+    },
+    "okx-dex-token": {
+      "source": "okx/onchainos-skills",
+      "sourceType": "github",
+      "skillPath": "skills/okx-dex-token/SKILL.md",
+      "computedHash": "288dbef6d4613169557db3f85caaa837b1625eb28800ef193041634b41b47131"
+    },
+    "okx-dex-trenches": {
+      "source": "okx/onchainos-skills",
+      "sourceType": "github",
+      "skillPath": "skills/okx-dex-trenches/SKILL.md",
+      "computedHash": "6e6e83f9ab5278b735eb381e87ec51a965490e8e008eb641912f11535146b810"
+    },
+    "okx-dex-ws": {
+      "source": "okx/onchainos-skills",
+      "sourceType": "github",
+      "skillPath": "skills/okx-dex-ws/SKILL.md",
+      "computedHash": "10a65f28261fd9861eae2589dd287160cb90173e0a7b5a2ee9af6ddbfaee7ccf"
+    },
+    "okx-growth-competition": {
+      "source": "okx/onchainos-skills",
+      "sourceType": "github",
+      "skillPath": "skills/okx-growth-competition/SKILL.md",
+      "computedHash": "8bdfcea6f893afec629fcd12a74eb0a00052a50df0da97c59cafcc09ab84d997"
+    },
+    "okx-guide": {
+      "source": "okx/onchainos-skills",
+      "sourceType": "github",
+      "skillPath": "skills/okx-guide/SKILL.md",
+      "computedHash": "8b238407556a9f3939f2542c313393e890ae4e4771cf2590a3652f87cee7de81"
+    },
+    "okx-task-watch": {
+      "source": "okx/onchainos-skills",
+      "sourceType": "github",
+      "skillPath": "skills/okx-task-watch/SKILL.md",
+      "computedHash": "d1cfc5d9532e85071cce8e86aa62b049125d085d6ba169336e0f61e4e77d04fc"
+    }
+  }
+}

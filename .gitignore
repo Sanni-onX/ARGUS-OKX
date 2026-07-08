@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+data/
+*.log
+.DS_Store
+# third-party skills — reinstall with `npx skills add okx/onchainos-skills` (see skills-lock.json)
+.agents/
+.claude/

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ARGUS — mission control</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="eye">◉</span>
+      <div>
+        <h1>ARGUS</h1>
+        <p class="tagline">mission control · OKX.AI economy</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <span id="conn-pill" class="pill off">offline</span>
+      <button id="heartbeat-btn" class="hb-btn" data-running="false">▶ start sentinel</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="console">
+      <div id="feed" class="feed">
+        <div class="feed-entry sysnote">
+          ARGUS operations feed. Sentinel passes, brain wakes, and operator commands all
+          stream here in order. Use the command bar below to instruct the agent.
+        </div>
+      </div>
+      <form id="composer" class="composer">
+        <span class="prompt-sign">›</span>
+        <input id="input" type="text" autocomplete="off" spellcheck="false"
+               placeholder="command ARGUS…" />
+        <button type="submit" id="send-btn">run</button>
+        <button type="button" id="new-session-btn" title="Clear conversational context (memory files persist)">reset ctx</button>
+      </form>
+    </section>
+
+    <aside class="sidebar">
+      <div class="monitor">
+        <div class="monitor-head">
+          <span><span id="mon-dot" class="dot off"></span> SENTINEL</span>
+          <span id="mon-next" class="mon-next"></span>
+        </div>
+        <div id="mon-last" class="mon-last">no sensing pass yet</div>
+        <div class="mon-counters">
+          <div class="mc"><div class="k">senses</div><div id="mc-senses" class="v">0</div></div>
+          <div class="mc"><div class="k">wakes</div><div id="mc-wakes" class="v">0</div></div>
+          <div class="mc"><div class="k">session cost</div><div id="mc-cost" class="v">$0.00</div></div>
+        </div>
+      </div>
+
+      <div id="stat-grid" class="stat-grid"></div>
+
+      <nav class="tabs">
+        <button class="tab active" data-tab="ledger">Ledger</button>
+        <button class="tab" data-tab="dossiers">Dossiers</button>
+        <button class="tab" data-tab="recipes">Recipes</button>
+      </nav>
+      <div id="panel-ledger" class="panel active"></div>
+      <div id="panel-dossiers" class="panel"></div>
+      <div id="panel-recipes" class="panel"></div>
+
+      <div class="mind-links">
+        agent mind (read-only):
+        <a href="#" id="open-soul">soul</a> ·
+        <a href="#" id="open-playbook">playbook</a>
+      </div>
+    </aside>
+  </main>
+
+  <div id="modal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-head">
+        <span id="modal-title"></span>
+        <button id="modal-close">✕</button>
+      </div>
+      <div id="modal-body" class="modal-body md"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

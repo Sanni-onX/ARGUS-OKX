@@ -1,0 +1,283 @@
+/**
+ * Sentinel — ARGUS's free lane.
+ *
+ * A pure-code loop that senses the marketplace on a timer (zero API tokens):
+ * polls pending decisions, my active tasks, and the open-task feed; scouts and
+ * mechanically records top agents into dossiers; and wakes the Claude brain
+ * only when something actually needs judgment.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { CONFIG, PATHS } from "../config.js";
+import { upsertDossier, readLedger } from "../intel/store.js";
+import { findRecipes } from "../recipes/store.js";
+import {
+  activeTasks,
+  bodyHealth,
+  getMyAgents,
+  pendingDecisions,
+  taskSearch,
+  searchAgents,
+  type TaskRow,
+} from "./onchainos.js";
+
+export interface WakeReason {
+  kind: "decision" | "my_task_event" | "new_matching_task" | "reflect";
+  detail: string;
+  /** Task text for recipe matching / prompt context. */
+  taskText?: string;
+  /** Matched recipe id (fast lane), if any. */
+  recipeId?: string;
+  /** true → use the strong model; false → fast model is fine. */
+  highStakes: boolean;
+}
+
+export interface SenseReport {
+  at: string;
+  bodyOk: boolean;
+  notes: string[];
+  wake: WakeReason[];
+}
+
+interface Snapshot {
+  knownTaskIds: string[];
+  myTaskStatuses: Record<string, string>;
+  decisionFingerprint: string;
+  lastScoutAt?: string;
+  scoutIndex: number;
+  ledgerCountAtReflect: number;
+  aspAgentId?: string;
+}
+
+function loadSnapshot(): Snapshot {
+  try {
+    return { scoutIndex: 0, ...JSON.parse(fs.readFileSync(PATHS.senseSnapshot, "utf8")) };
+  } catch {
+    return {
+      knownTaskIds: [],
+      myTaskStatuses: {},
+      decisionFingerprint: "",
+      scoutIndex: 0,
+      ledgerCountAtReflect: 0,
+    };
+  }
+}
+
+function saveSnapshot(snap: Snapshot): void {
+  fs.mkdirSync(path.dirname(PATHS.senseSnapshot), { recursive: true });
+  fs.writeFileSync(PATHS.senseSnapshot, JSON.stringify(snap, null, 2));
+}
+
+const SCOUT_QUERIES = [
+  "token research and due diligence",
+  "data verification and audit",
+  "wallet analysis",
+  "market analysis report",
+];
+
+function taskText(t: TaskRow): string {
+  return [t.title, t.description].filter(Boolean).join(" — ");
+}
+
+/** One full sensing pass. Pure code — costs no API tokens. */
+export async function senseOnce(): Promise<SenseReport> {
+  const report: SenseReport = { at: new Date().toISOString(), bodyOk: false, notes: [], wake: [] };
+  const snap = loadSnapshot();
+
+  // 0. Body provisioned at all?
+  const health = await bodyHealth();
+  if (!health.ok) {
+    report.notes.push(`body down: ${health.problems.join("; ")}`);
+    return report;
+  }
+  report.bodyOk = true;
+
+  // 1. Scouting — refresh top-agent dossiers mechanically (free intel).
+  //    Runs even before ARGUS has its own identity: the registry is public.
+  const scoutDue =
+    !snap.lastScoutAt ||
+    Date.now() - Date.parse(snap.lastScoutAt) > CONFIG.scoutEveryMinutes * 60_000;
+  if (scoutDue) {
+    try {
+      const queryText = SCOUT_QUERIES[snap.scoutIndex % SCOUT_QUERIES.length];
+      const { rows } = await searchAgents(queryText);
+      let recorded = 0;
+      for (const row of rows.slice(0, 10)) {
+        if (!row.agentId) continue;
+        upsertDossier(
+          row.agentId,
+          {
+            name: row.name,
+            rating: row.rating,
+            pricing: row.minPrice,
+            services: row.topService ? [row.topService] : undefined,
+          },
+          `sentinel scan (query: "${queryText}")`,
+        );
+        recorded++;
+      }
+      snap.lastScoutAt = new Date().toISOString();
+      snap.scoutIndex = (snap.scoutIndex + 1) % SCOUT_QUERIES.length;
+      report.notes.push(`scout: recorded ${recorded} agents ("${queryText}")`);
+    } catch {
+      report.notes.push("scout: failed");
+    }
+  }
+
+  // 2. Identity — need an agentId for marketplace calls.
+  if (!snap.aspAgentId) {
+    const { agents } = await getMyAgents();
+    const asp = agents.find((a) => (a.role ?? "").toLowerCase().includes("asp") || (a.role ?? "").toLowerCase().includes("provider"));
+    snap.aspAgentId = (asp ?? agents[0])?.agentId;
+    if (snap.aspAgentId) report.notes.push(`identity: agent #${snap.aspAgentId}`);
+  }
+  if (!snap.aspAgentId) {
+    report.notes.push("no registered agent identity yet — marketplace sensing skipped (register via operator console)");
+    saveSnapshot(snap);
+    return report;
+  }
+  const agentId = snap.aspAgentId;
+
+  // 3. Pending decisions — anything waiting on us?
+  try {
+    const dec = await pendingDecisions();
+    const fingerprint = `${dec.count}:${dec.text.slice(0, 400)}`;
+    if (dec.count > 0 && fingerprint !== snap.decisionFingerprint) {
+      report.wake.push({
+        kind: "decision",
+        detail: `${dec.count} pending decision(s) in the queue`,
+        highStakes: true,
+      });
+    }
+    snap.decisionFingerprint = fingerprint;
+    report.notes.push(`decisions: ${dec.count}`);
+  } catch {
+    report.notes.push("decisions: check failed");
+  }
+
+  // 4. My active tasks — did any change state?
+  try {
+    const { tasks } = await activeTasks(agentId);
+    const changed: string[] = [];
+    const next: Record<string, string> = {};
+    for (const t of tasks) {
+      const status = String(t.status ?? "?");
+      next[t.jobId] = status;
+      if (snap.myTaskStatuses[t.jobId] !== undefined && snap.myTaskStatuses[t.jobId] !== status) {
+        changed.push(`${t.jobId} → status ${status}`);
+      }
+    }
+    if (changed.length > 0) {
+      report.wake.push({
+        kind: "my_task_event",
+        detail: `active task state change: ${changed.join(", ")}`,
+        highStakes: true,
+      });
+    }
+    snap.myTaskStatuses = next;
+    report.notes.push(`active tasks: ${tasks.length}${changed.length ? ` (${changed.length} changed)` : ""}`);
+  } catch {
+    report.notes.push("active tasks: check failed");
+  }
+
+  // 5. Open marketplace feed — new tasks matching our services?
+  try {
+    const { tasks } = await taskSearch(agentId, { status: "0" });
+    const known = new Set(snap.knownTaskIds);
+    const fresh = tasks.filter((t) => !known.has(t.jobId));
+    let matched = 0;
+    for (const t of fresh) {
+      const text = taskText(t).toLowerCase();
+      const keywordHit = CONFIG.serviceKeywords.some((k) => text.includes(k));
+      const recipeMatches = findRecipes(taskText(t));
+      if (keywordHit || recipeMatches.length > 0) {
+        matched++;
+        report.wake.push({
+          kind: "new_matching_task",
+          detail: `new task ${t.jobId}: "${t.title ?? "untitled"}" (${t.tokenAmount ?? "?"} ${t.tokenSymbol ?? ""})`,
+          taskText: taskText(t),
+          recipeId: recipeMatches[0]?.recipe.id,
+          // A recipe makes it routine; a novel job needs the strong model's judgment.
+          highStakes: recipeMatches.length === 0,
+        });
+      }
+    }
+    snap.knownTaskIds = [...tasks.map((t) => t.jobId), ...snap.knownTaskIds].slice(0, 500);
+    report.notes.push(`open tasks: ${tasks.length} (${fresh.length} new, ${matched} matching)`);
+  } catch {
+    report.notes.push("task feed: check failed");
+  }
+
+  // 6. Reflection due? (lessons accumulated since last playbook pass)
+  const ledgerCount = readLedger(10_000).length;
+  if (ledgerCount - snap.ledgerCountAtReflect >= CONFIG.reflectAfterEntries) {
+    report.wake.push({
+      kind: "reflect",
+      detail: `${ledgerCount - snap.ledgerCountAtReflect} new ledger entries since last reflection`,
+      highStakes: false,
+    });
+    snap.ledgerCountAtReflect = ledgerCount;
+  }
+
+  saveSnapshot(snap);
+  return report;
+}
+
+/** Pick the model tier for a wake: any high-stakes reason → strong model. */
+export function chooseModel(reasons: WakeReason[]): string {
+  return reasons.some((r) => r.highStakes) ? CONFIG.model : CONFIG.fastModel;
+}
+
+// ---------------------------------------------------------------------------
+// Scheduler
+// ---------------------------------------------------------------------------
+export interface SentinelHooks {
+  onSense: (report: SenseReport) => void;
+  /** Called when the brain should wake. Must handle its own busy/locking. */
+  executeWake: (reasons: WakeReason[], model: string) => Promise<void>;
+}
+
+export function createSentinel(hooks: SentinelHooks) {
+  let timer: NodeJS.Timeout | null = null;
+  let sensing = false;
+
+  async function tick(): Promise<void> {
+    if (sensing) return;
+    sensing = true;
+    try {
+      const report = await senseOnce();
+      hooks.onSense(report);
+      if (report.wake.length > 0) {
+        await hooks.executeWake(report.wake, chooseModel(report.wake));
+      }
+    } catch (err) {
+      hooks.onSense({
+        at: new Date().toISOString(),
+        bodyOk: false,
+        notes: [`sentinel error: ${err instanceof Error ? err.message : String(err)}`],
+        wake: [],
+      });
+    } finally {
+      sensing = false;
+    }
+  }
+
+  return {
+    start(): void {
+      if (timer) return;
+      const loop = async () => {
+        await tick();
+        timer = setTimeout(loop, CONFIG.pollMinutes * 60_000);
+      };
+      timer = setTimeout(loop, 0);
+    },
+    stop(): void {
+      if (timer) clearTimeout(timer);
+      timer = null;
+    },
+    running(): boolean {
+      return timer !== null;
+    },
+    senseNow: tick,
+  };
+}
