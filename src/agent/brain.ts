@@ -8,6 +8,8 @@ export interface BrainTurnOptions {
   resume?: string;
   /** Model override — CONFIG.fastModel for recipe-guided/low-stakes turns. */
   model?: string;
+  /** Turn-budget override (e.g. tight cap for synthesis-only study wakes). */
+  maxTurns?: number;
   /** Called with assistant text as it is produced. */
   onText?: (text: string) => void;
   /** Called with a short label whenever a tool is invoked (for progress display). */
@@ -42,7 +44,7 @@ export async function runBrainTurn(
       },
       model: opts.model ?? CONFIG.model,
       cwd: CONFIG.rootDir,
-      maxTurns: CONFIG.maxTurns,
+      maxTurns: opts.maxTurns ?? CONFIG.maxTurns,
       resume: opts.resume,
       // claude_code preset gives file/bash/skill behavior; the append makes it ARGUS.
       systemPrompt: { type: "preset", preset: "claude_code", append: buildSystemPromptAppend() },

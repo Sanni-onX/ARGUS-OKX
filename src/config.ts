@@ -24,6 +24,10 @@ export const CONFIG = {
   studyEveryHours: Number(process.env.ARGUS_STUDY_HOURS ?? 12),
   /** USDT the brain may spend per study cycle buying ONE cheap exemplar deliverable to learn from. 0 = observation only. */
   studyBudgetUsdt: Number(process.env.ARGUS_STUDY_BUDGET_USDT ?? 0),
+  /** Study runs only after net ledger earnings reach this (USDT) — learning is self-funded. */
+  studyMinEarnings: Number(process.env.ARGUS_STUDY_MIN_EARNINGS ?? 0.01),
+  /** Cheapest-tier model for study synthesis (data is pre-fetched by the free lane). */
+  studyModel: process.env.ARGUS_STUDY_MODEL ?? "claude-haiku-4-5",
 
   /** Legacy full-cycle heartbeat cadence (only used by `npm run once`-style deep cycles). */
   heartbeatMinutes: Number(process.env.ARGUS_HEARTBEAT_MINUTES ?? 10),

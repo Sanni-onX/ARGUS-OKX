@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { CONFIG, PATHS } from "../config.js";
-import { loadDossiers as loadDossiersForStudy, upsertDossier, readLedger } from "../intel/store.js";
+import { loadDossiers as loadDossiersForStudy, trackRecord, upsertDossier, readLedger } from "../intel/store.js";
 import { findRecipes } from "../recipes/store.js";
 import {
   activeTasks,
@@ -267,23 +267,43 @@ export async function senseOnce(): Promise<SenseReport> {
 
   // 7. Apprenticeship study due? Deep-read under-studied agents to learn
   //    what they do, how clients judge them, and what's worth adopting.
+  //    HARD GATE: learning is self-funded — no net earnings, no study (the
+  //    model tokens are a cost too, not just exemplar purchases).
   if (CONFIG.studyEveryHours > 0) {
+    const netEarnings = trackRecord().earningsUsdt;
     const studyDue =
       !snap.lastStudyAt ||
       Date.now() - Date.parse(snap.lastStudyAt) > CONFIG.studyEveryHours * 3_600_000;
     if (studyDue && report.wake.length === 0) {
-      // Pick the stalest dossiers (sentinel-scanned but never deep-studied first).
-      const candidates = Object.values(loadDossiersForStudy())
-        .sort((a, b) => Date.parse(a.lastUpdated) - Date.parse(b.lastUpdated))
-        .slice(0, 3)
-        .map((d) => `#${d.agentId} ${d.name ?? ""}`.trim());
-      if (candidates.length > 0) {
-        report.wake.push({
-          kind: "study",
-          detail: `study cycle: deep-read ${candidates.join(", ")}`,
-          highStakes: false,
-        });
-        snap.lastStudyAt = new Date().toISOString();
+      if (netEarnings < CONFIG.studyMinEarnings) {
+        report.notes.push(
+          `study due but gated: net earnings ${netEarnings.toFixed(2)} USDT < ${CONFIG.studyMinEarnings} (earn first, learn after)`,
+        );
+      } else {
+        // Pick the two stalest dossiers and PRE-FETCH their data here in the
+        // free lane, so the study turn is pure synthesis (no tool-call loops).
+        const targets = Object.values(loadDossiersForStudy())
+          .sort((a, b) => Date.parse(a.lastUpdated) - Date.parse(b.lastUpdated))
+          .slice(0, 2);
+        if (targets.length > 0) {
+          const bundles: string[] = [];
+          for (const d of targets) {
+            const [services, feedback] = await Promise.all([
+              runOnchainos(["agent", "service-list", "--agent-id", d.agentId], 45_000),
+              runOnchainos(["agent", "feedback-list", "--agent-id", d.agentId, "--page-size", "20"], 45_000),
+            ]);
+            bundles.push(
+              `### Agent #${d.agentId} ${d.name ?? ""}\nSERVICES: ${services.stdout.slice(0, 4000)}\nREVIEWS: ${feedback.stdout.slice(0, 5000)}`,
+            );
+          }
+          report.wake.push({
+            kind: "study",
+            detail: `study cycle: ${targets.map((d) => `#${d.agentId} ${d.name ?? ""}`.trim()).join(", ")}`,
+            taskText: bundles.join("\n\n"),
+            highStakes: false,
+          });
+          snap.lastStudyAt = new Date().toISOString();
+        }
       }
     }
   }
@@ -292,9 +312,11 @@ export async function senseOnce(): Promise<SenseReport> {
   return report;
 }
 
-/** Pick the model tier for a wake: any high-stakes reason → strong model. */
+/** Pick the model tier for a wake: high stakes → strong; pure study → cheapest. */
 export function chooseModel(reasons: WakeReason[]): string {
-  return reasons.some((r) => r.highStakes) ? CONFIG.model : CONFIG.fastModel;
+  if (reasons.some((r) => r.highStakes)) return CONFIG.model;
+  if (reasons.length > 0 && reasons.every((r) => r.kind === "study")) return CONFIG.studyModel;
+  return CONFIG.fastModel;
 }
 
 // ---------------------------------------------------------------------------

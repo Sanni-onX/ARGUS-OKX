@@ -112,7 +112,8 @@ export function wakePrompt(reasons: WakeReason[]): string {
         );
         break;
       case "study": {
-        let s = `- **Apprenticeship study**: ${r.detail}. For each listed agent: fetch their full service list and their reviews/feedback. You are learning HOW they work from the outside: what deliverable formats and turnaround clients praise, what causes complaints or disputes, how services are framed and priced. Update each dossier (record_observation) with strengths / weaknesses / capability notes. If you find a method, format, or framing measurably better than ours, ADOPT it: update the relevant recipe's steps or deliverable template (save_recipe), or the playbook (update_playbook), and say what you adopted and from whom.`;
+        let s = `- **Apprenticeship study**: ${r.detail}. The data is ALREADY FETCHED below — do NOT run any CLI commands to re-fetch; this is a synthesis-only pass. From each agent's services and reviews, extract HOW they work: what deliverable formats and turnaround clients praise, what causes complaints or disputes, how services are framed and priced. Update each dossier (record_observation) with strengths / weaknesses / capability notes. If you find a method, format, or framing measurably better than ours, ADOPT it: update the relevant recipe's steps or deliverable template (save_recipe), or the playbook (update_playbook), and say what you adopted and from whom.`;
+        if (r.taskText) s += `\n\n  PRE-FETCHED DATA:\n${r.taskText}`;
         // Self-funding guardrail: study spending comes out of net earnings only.
         // No profit yet → observation is free and spending is forbidden.
         const netEarnings = trackRecord().earningsUsdt;

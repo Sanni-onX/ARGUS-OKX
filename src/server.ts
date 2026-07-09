@@ -65,7 +65,7 @@ function broadcast(event: ServerEvent): void {
 async function executeTurn(
   source: TurnSource,
   prompt: string,
-  opts: { resume?: string; model?: string; reasons?: string[] } = {},
+  opts: { resume?: string; model?: string; maxTurns?: number; reasons?: string[] } = {},
 ): Promise<boolean> {
   // Auth note: the Agent SDK uses ANTHROPIC_API_KEY when set, otherwise the
   // machine's Claude Code login. A genuine auth failure surfaces as a turn error.
@@ -85,6 +85,7 @@ async function executeTurn(
     const result = await runBrainTurn(prompt, {
       resume: opts.resume,
       model: opts.model,
+      maxTurns: opts.maxTurns,
       onText: (text) => broadcast({ type: "text", source, text }),
       onTool: (label) => broadcast({ type: "tool", source, label }),
     });
@@ -122,8 +123,12 @@ const sentinel = createSentinel({
   async executeWake(reasons: WakeReason[], model: string) {
     if (busyWith) return; // brain occupied — sentinel will re-detect next poll if still relevant
     saveState({ lastHeartbeat: new Date().toISOString() });
+    const studyOnly = reasons.length > 0 && reasons.every((r) => r.kind === "study");
     const ok = await executeTurn("heartbeat", wakePrompt(reasons), {
       model,
+      // Study is synthesis over pre-fetched data — a handful of memory-tool
+      // calls suffices; a tight turn cap keeps the cost pennies.
+      maxTurns: studyOnly ? 15 : undefined,
       reasons: reasons.map((r) => `${r.kind}: ${r.detail}`),
     });
     if (!ok) {
