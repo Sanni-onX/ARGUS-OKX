@@ -12,9 +12,11 @@ import { listRecipes } from "./recipes/store.js";
 import { ensureWalletSession } from "./reflex/onchainos.js";
 import { createSentinel, requeueTasks, type SenseReport, type WakeReason } from "./reflex/sentinel.js";
 import {
+  brainSpend24h,
   loadDossiers,
   loadState,
   readLedger,
+  recordBrainSpend,
   saveState,
   trackRecord,
 } from "./intel/store.js";
@@ -92,6 +94,7 @@ async function executeTurn(
     if (source === "chat" && result.sessionId) {
       saveState({ chatSessionId: result.sessionId });
     }
+    if (result.costUsd) recordBrainSpend(result.costUsd);
     broadcast({ type: "turn_end", source, costUsd: result.costUsd, numTurns: result.numTurns });
     return true;
   } catch (err) {
@@ -124,11 +127,13 @@ const sentinel = createSentinel({
     if (busyWith) return; // brain occupied — sentinel will re-detect next poll if still relevant
     saveState({ lastHeartbeat: new Date().toISOString() });
     const studyOnly = reasons.length > 0 && reasons.every((r) => r.kind === "study");
+    const committed = reasons.some((r) => r.kind === "decision" || r.kind === "my_task_event");
     const ok = await executeTurn("heartbeat", wakePrompt(reasons), {
       model,
-      // Study is synthesis over pre-fetched data — a handful of memory-tool
-      // calls suffices; a tight turn cap keeps the cost pennies.
-      maxTurns: studyOnly ? 15 : undefined,
+      // Turn budget by wake type: study is synthesis over pre-fetched data;
+      // triage is pursue/skip + opening a negotiation; only committed work
+      // (accepted jobs) gets the full budget.
+      maxTurns: studyOnly ? 15 : committed ? undefined : 25,
       reasons: reasons.map((r) => `${r.kind}: ${r.detail}`),
     });
     if (!ok) {
@@ -204,6 +209,8 @@ app.get("/api/status", (_req, res) => {
     trackRecord: trackRecord(),
     dossierCount: Object.keys(loadDossiers()).length,
     recipeCount: listRecipes().length,
+    brainSpend24h: brainSpend24h(),
+    brainDailyCapUsd: CONFIG.brainDailyCapUsd,
   });
 });
 

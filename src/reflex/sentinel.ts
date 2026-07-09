@@ -9,7 +9,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { CONFIG, PATHS } from "../config.js";
-import { loadDossiers as loadDossiersForStudy, trackRecord, upsertDossier, readLedger } from "../intel/store.js";
+import {
+  brainSpend24h,
+  loadDossiers as loadDossiersForStudy,
+  trackRecord,
+  upsertDossier,
+  readLedger,
+} from "../intel/store.js";
 import { findRecipes } from "../recipes/store.js";
 import {
   activeTasks,
@@ -211,6 +217,12 @@ export async function senseOnce(): Promise<SenseReport> {
     report.notes.push("active tasks: check failed");
   }
 
+  // Discretionary brain wakes (triage, study, reflect) are suppressed once the
+  // rolling 24h Anthropic spend hits the cap. Committed-job wakes (decision,
+  // my_task_event) always run — you can't abandon accepted work over a budget.
+  const spent24h = brainSpend24h();
+  const overBudget = spent24h >= CONFIG.brainDailyCapUsd;
+
   // 5. Open marketplace feed — new tasks matching our services?
   // First pass after a fresh start is a BASELINE: record what exists without
   // waking the brain, so a redeploy doesn't stampede on pre-existing tasks.
@@ -232,20 +244,24 @@ export async function senseOnce(): Promise<SenseReport> {
       {
         matched++;
         if (baseline) continue; // observed, recorded, not acted on
+        if (overBudget) continue; // over daily brain budget — pass on new speculative work
         report.wake.push({
           kind: "new_matching_task",
           detail: `new task ${t.jobId}: "${t.title ?? "untitled"}" (${t.tokenAmount ?? "?"} ${t.tokenSymbol ?? ""})`,
           taskText: taskText(t),
           jobId: t.jobId,
           recipeId: recipeMatches[0]?.recipe.id,
-          // A recipe makes it routine; a novel job needs the strong model's judgment.
-          highStakes: recipeMatches.length === 0,
+          // Triage (pursue-or-skip + opening negotiation) is not the money moment
+          // — run it on the fast model. Opus is reserved for committed-job events.
+          highStakes: false,
         });
       }
     }
     snap.knownTaskIds = [...tasks.map((t) => t.jobId), ...snap.knownTaskIds].slice(0, 500);
     report.notes.push(
-      `open tasks: ${tasks.length} (${fresh.length} new, ${matched} matching${baseline ? ", baseline — no wakes" : ""})`,
+      `open tasks: ${tasks.length} (${fresh.length} new, ${matched} matching${
+        baseline ? ", baseline — no wakes" : overBudget && matched ? `, over $${CONFIG.brainDailyCapUsd}/day cap — passing` : ""
+      })`,
     );
   } catch {
     report.notes.push("task feed: check failed");
@@ -253,7 +269,7 @@ export async function senseOnce(): Promise<SenseReport> {
 
   // 6. Reflection due? (lessons accumulated since last playbook pass)
   const ledgerCount = readLedger(10_000).length;
-  if (ledgerCount - snap.ledgerCountAtReflect >= CONFIG.reflectAfterEntries) {
+  if (!overBudget && ledgerCount - snap.ledgerCountAtReflect >= CONFIG.reflectAfterEntries) {
     const gaps = snap.unmatchedTitles.slice(0, 10);
     report.wake.push({
       kind: "reflect",
@@ -269,7 +285,7 @@ export async function senseOnce(): Promise<SenseReport> {
   //    what they do, how clients judge them, and what's worth adopting.
   //    HARD GATE: learning is self-funded — no net earnings, no study (the
   //    model tokens are a cost too, not just exemplar purchases).
-  if (CONFIG.studyEveryHours > 0) {
+  if (CONFIG.studyEveryHours > 0 && !overBudget) {
     const netEarnings = trackRecord().earningsUsdt;
     const studyDue =
       !snap.lastStudyAt ||

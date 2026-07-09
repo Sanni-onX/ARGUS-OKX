@@ -36,6 +36,9 @@ export const CONFIG = {
     | "default"
     | "bypassPermissions",
   spendCapUsdt: Number(process.env.ARGUS_SPEND_CAP_USDT ?? 25),
+  /** Rolling 24h ceiling on Anthropic API spend for DISCRETIONARY brain wakes
+   *  (new-task triage, study, reflection). Committed-job wakes ignore it. */
+  brainDailyCapUsd: Number(process.env.ARGUS_BRAIN_DAILY_CAP_USD ?? 2),
 
   /** Keywords the sentinel uses to spot marketplace tasks matching ARGUS's services. */
   serviceKeywords: (

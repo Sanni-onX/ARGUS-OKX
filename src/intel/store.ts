@@ -100,6 +100,28 @@ export function loadState(): Record<string, unknown> {
   }
 }
 
+interface SpendEntry {
+  ts: number;
+  usd: number;
+}
+
+/** Record an Anthropic API spend event (per brain turn) for the rolling cap. */
+export function recordBrainSpend(costUsd: number): void {
+  if (!costUsd || costUsd <= 0) return;
+  const cutoff = Date.now() - 86_400_000;
+  const prior = ((loadState().brainSpend as SpendEntry[]) ?? []).filter((e) => e.ts > cutoff);
+  prior.push({ ts: Date.now(), usd: costUsd });
+  saveState({ brainSpend: prior });
+}
+
+/** Total Anthropic API spend over the last 24h. */
+export function brainSpend24h(): number {
+  const cutoff = Date.now() - 86_400_000;
+  return ((loadState().brainSpend as SpendEntry[]) ?? [])
+    .filter((e) => e.ts > cutoff)
+    .reduce((sum, e) => sum + e.usd, 0);
+}
+
 export function saveState(patch: Record<string, unknown>): void {
   const merged = { ...loadState(), ...patch };
   ensureDir(PATHS.state);

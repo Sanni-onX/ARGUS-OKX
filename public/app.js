@@ -306,7 +306,8 @@ async function refreshSidebar() {
       <div class="stat"><div class="k">earnings</div><div class="v">${s.trackRecord.earningsUsdt} <span class="unit">USDT</span></div></div>
       <div class="stat"><div class="k">tasks</div><div class="v">${totalTasks}</div></div>
       <div class="stat"><div class="k">scouts</div><div class="v">${s.dossierCount}</div></div>
-      <div class="stat"><div class="k">recipes</div><div class="v">${s.recipeCount ?? 0}</div></div>`;
+      <div class="stat"><div class="k">recipes</div><div class="v">${s.recipeCount ?? 0}</div></div>
+      <div class="stat"><div class="k">brain 24h</div><div class="v" style="font-size:13px">$${(s.brainSpend24h ?? 0).toFixed(2)}<span class="unit"> / $${(s.brainDailyCapUsd ?? 0).toFixed(0)}</span></div></div>`;
 
     const active = document.querySelector(".tab.active")?.dataset.tab;
     if (active === "ledger") {
