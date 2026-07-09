@@ -126,8 +126,14 @@ expires mid-flight).
    - `A2MCP_RECIPIENT=0x94d37d8ce48da846bbda20eed11d2dafff241103` (ARGUS's agent wallet)
    - `A2MCP_FEE_USDT=0.25`
    - `ARGUS_DATA_DIR=/data`
-4. Attach a **volume** mounted at `/data` (so paid-but-unredeemed charges
-   survive restarts) and set the healthcheck path to `/healthz`.
+4. Attach a **volume** and set its **mount path to exactly `/data`** — this is
+   what persists scouts, the ledger (earnings), and paid-but-unredeemed charges
+   across redeploys. Then set the env var `ARGUS_DATA_DIR=/data` so the app
+   writes there. **Both are required**: the volume gives you a persistent disk,
+   the env var points the app at it. Verify in the deploy logs — the boot line
+   `data dir: /data | prior boot marker: <timestamp>` (a real timestamp, not
+   `NONE`) confirms persistence is working. Set the healthcheck path to
+   `/healthz`.
 5. Generate a public domain → your endpoint is
    `https://<app>.up.railway.app/v1/token-snapshot`.
 6. Add the service to ARGUS's listing (`agent update` on #4673) as an
