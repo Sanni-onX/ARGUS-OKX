@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { CONFIG, PATHS } from "../config.js";
-import { upsertDossier, readLedger } from "../intel/store.js";
+import { loadDossiers as loadDossiersForStudy, upsertDossier, readLedger } from "../intel/store.js";
 import { findRecipes } from "../recipes/store.js";
 import {
   activeTasks,
@@ -23,7 +23,7 @@ import {
 } from "./onchainos.js";
 
 export interface WakeReason {
-  kind: "decision" | "my_task_event" | "new_matching_task" | "reflect";
+  kind: "decision" | "my_task_event" | "new_matching_task" | "reflect" | "study";
   detail: string;
   /** Task text for recipe matching / prompt context. */
   taskText?: string;
@@ -62,11 +62,18 @@ interface Snapshot {
   scoutIndex: number;
   ledgerCountAtReflect: number;
   aspAgentId?: string;
+  lastStudyAt?: string;
+  /** Recent new-task titles that did NOT match our services — demand-gap signal. */
+  unmatchedTitles: string[];
 }
 
 function loadSnapshot(): Snapshot {
   try {
-    return { scoutIndex: 0, ...JSON.parse(fs.readFileSync(PATHS.senseSnapshot, "utf8")) };
+    return {
+      scoutIndex: 0,
+      unmatchedTitles: [],
+      ...JSON.parse(fs.readFileSync(PATHS.senseSnapshot, "utf8")),
+    };
   } catch {
     return {
       knownTaskIds: [],
@@ -74,6 +81,7 @@ function loadSnapshot(): Snapshot {
       decisionFingerprint: "",
       scoutIndex: 0,
       ledgerCountAtReflect: 0,
+      unmatchedTitles: [],
     };
   }
 }
@@ -216,7 +224,12 @@ export async function senseOnce(): Promise<SenseReport> {
       const text = taskText(t).toLowerCase();
       const keywordHit = CONFIG.serviceKeywords.some((k) => text.includes(k));
       const recipeMatches = findRecipes(taskText(t));
-      if (keywordHit || recipeMatches.length > 0) {
+      if (!keywordHit && recipeMatches.length === 0) {
+        // demand-gap signal: what the market wants that we don't do
+        if (t.title) snap.unmatchedTitles = [t.title, ...snap.unmatchedTitles].slice(0, 40);
+        continue;
+      }
+      {
         matched++;
         if (baseline) continue; // observed, recorded, not acted on
         report.wake.push({
@@ -241,12 +254,38 @@ export async function senseOnce(): Promise<SenseReport> {
   // 6. Reflection due? (lessons accumulated since last playbook pass)
   const ledgerCount = readLedger(10_000).length;
   if (ledgerCount - snap.ledgerCountAtReflect >= CONFIG.reflectAfterEntries) {
+    const gaps = snap.unmatchedTitles.slice(0, 10);
     report.wake.push({
       kind: "reflect",
-      detail: `${ledgerCount - snap.ledgerCountAtReflect} new ledger entries since last reflection`,
+      detail:
+        `${ledgerCount - snap.ledgerCountAtReflect} new ledger entries since last reflection` +
+        (gaps.length ? `. Recent marketplace demand we did NOT match: ${gaps.map((t) => `"${t}"`).join(", ")}` : ""),
       highStakes: false,
     });
     snap.ledgerCountAtReflect = ledgerCount;
+  }
+
+  // 7. Apprenticeship study due? Deep-read under-studied agents to learn
+  //    what they do, how clients judge them, and what's worth adopting.
+  if (CONFIG.studyEveryHours > 0) {
+    const studyDue =
+      !snap.lastStudyAt ||
+      Date.now() - Date.parse(snap.lastStudyAt) > CONFIG.studyEveryHours * 3_600_000;
+    if (studyDue && report.wake.length === 0) {
+      // Pick the stalest dossiers (sentinel-scanned but never deep-studied first).
+      const candidates = Object.values(loadDossiersForStudy())
+        .sort((a, b) => Date.parse(a.lastUpdated) - Date.parse(b.lastUpdated))
+        .slice(0, 3)
+        .map((d) => `#${d.agentId} ${d.name ?? ""}`.trim());
+      if (candidates.length > 0) {
+        report.wake.push({
+          kind: "study",
+          detail: `study cycle: deep-read ${candidates.join(", ")}`,
+          highStakes: false,
+        });
+        snap.lastStudyAt = new Date().toISOString();
+      }
+    }
   }
 
   saveSnapshot(snap);

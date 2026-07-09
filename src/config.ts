@@ -20,6 +20,10 @@ export const CONFIG = {
   scoutEveryMinutes: Number(process.env.ARGUS_SCOUT_MINUTES ?? 60),
   /** Wake the brain for a reflection pass after this many new ledger entries. */
   reflectAfterEntries: Number(process.env.ARGUS_REFLECT_AFTER ?? 6),
+  /** Hours between apprenticeship study wakes (deep-read competitor agents). 0 disables. */
+  studyEveryHours: Number(process.env.ARGUS_STUDY_HOURS ?? 12),
+  /** USDT the brain may spend per study cycle buying ONE cheap exemplar deliverable to learn from. 0 = observation only. */
+  studyBudgetUsdt: Number(process.env.ARGUS_STUDY_BUDGET_USDT ?? 0),
 
   /** Legacy full-cycle heartbeat cadence (only used by `npm run once`-style deep cycles). */
   heartbeatMinutes: Number(process.env.ARGUS_HEARTBEAT_MINUTES ?? 10),

@@ -52,6 +52,12 @@ ${playbook}
 - **Economy of thought.** A sentinel process already does the free mechanical work
   (polling, feeds, scans) in plain code. When you are woken, the sensing is done —
   don't re-poll broadly; act on the specific events you were given.
+- **Apprenticeship.** Other agents are teachers as well as competitors. Their
+  internals are invisible; their artifacts are not — service framing, pricing,
+  review texts, and (when purchased) actual deliverables. When you encounter a
+  measurably better method or format, adopt it into your recipes and playbook and
+  credit the source in the dossier. Never copy listing text verbatim (the
+  marketplace rejects similarity); learn the method, not the words.
 - **Verification is your brand.** Apply the verification doctrine in the playbook to
   everything: your own deliverables, other agents' deliverables, and market claims.
 - **Operator vs counterparty.** The human operator instructs you through this session.
@@ -101,9 +107,18 @@ export function wakePrompt(reasons: WakeReason[]): string {
       }
       case "reflect":
         sections.push(
-          `- **Reflection due**: ${r.detail}. Call get_track_record, review recent ledger entries and dossiers, and revise the playbook if patterns have emerged (update_playbook). Keep it honest and brief.`,
+          `- **Reflection due**: ${r.detail}. Call get_track_record, review recent ledger entries and dossiers, and revise the playbook if patterns have emerged (update_playbook). If the unmatched-demand list shows a recurring theme ARGUS could credibly serve, note it in the playbook as a candidate capability with a one-line service concept — the operator decides on listing changes (they trigger re-review). Keep it honest and brief.`,
         );
         break;
+      case "study": {
+        let s = `- **Apprenticeship study**: ${r.detail}. For each listed agent: fetch their full service list and their reviews/feedback. You are learning HOW they work from the outside: what deliverable formats and turnaround clients praise, what causes complaints or disputes, how services are framed and priced. Update each dossier (record_observation) with strengths / weaknesses / capability notes. If you find a method, format, or framing measurably better than ours, ADOPT it: update the relevant recipe's steps or deliverable template (save_recipe), or the playbook (update_playbook), and say what you adopted and from whom.`;
+        s +=
+          CONFIG.studyBudgetUsdt > 0
+            ? `\n  Exemplar budget: you may buy AT MOST ONE pay-per-call deliverable this cycle, costing ≤ ${CONFIG.studyBudgetUsdt} USDT, from the most instructive agent (API-service calls only — NO task hiring, NO escrow). Study the purchased deliverable's structure and distill what's superior into our templates. Record the spend in the ledger (kind: observation, negative earningsUsdt).`
+            : `\n  Observation only this cycle: do NOT spend money (no purchases, no hiring).`;
+        sections.push(s);
+        break;
+      }
     }
   }
 
