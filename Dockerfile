@@ -35,5 +35,9 @@ RUN mkdir -p .claude && ln -s /app/.agents/skills /app/.claude/skills
 # Recommended:
 #   ARGUS_DATA_DIR=/data (mount a volume), OPENAI_API_KEY (analyst notes)
 ENV ARGUS_CLOUD=1
+# Container runs as root; the Claude CLI refuses permission-skip under root
+# unless it knows it's inside a sandbox. Applies to Agent SDK wakes AND the
+# okx-a2a daemon's spawned sessions alike.
+ENV IS_SANDBOX=1
 EXPOSE 8787
 CMD ["npx", "tsx", "src/server.ts"]

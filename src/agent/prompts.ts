@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { CONFIG, PATHS } from "../config.js";
+import { trackRecord } from "../intel/store.js";
 import { getRecipe } from "../recipes/store.js";
 import type { WakeReason } from "../reflex/sentinel.js";
 
@@ -112,10 +113,18 @@ export function wakePrompt(reasons: WakeReason[]): string {
         break;
       case "study": {
         let s = `- **Apprenticeship study**: ${r.detail}. For each listed agent: fetch their full service list and their reviews/feedback. You are learning HOW they work from the outside: what deliverable formats and turnaround clients praise, what causes complaints or disputes, how services are framed and priced. Update each dossier (record_observation) with strengths / weaknesses / capability notes. If you find a method, format, or framing measurably better than ours, ADOPT it: update the relevant recipe's steps or deliverable template (save_recipe), or the playbook (update_playbook), and say what you adopted and from whom.`;
+        // Self-funding guardrail: study spending comes out of net earnings only.
+        // No profit yet → observation is free and spending is forbidden.
+        const netEarnings = trackRecord().earningsUsdt;
+        const allowedSpend = Math.min(CONFIG.studyBudgetUsdt, Math.max(0, netEarnings));
         s +=
-          CONFIG.studyBudgetUsdt > 0
-            ? `\n  Exemplar budget: you may buy AT MOST ONE pay-per-call deliverable this cycle, costing ≤ ${CONFIG.studyBudgetUsdt} USDT, from the most instructive agent (API-service calls only — NO task hiring, NO escrow). Study the purchased deliverable's structure and distill what's superior into our templates. Record the spend in the ledger (kind: observation, negative earningsUsdt).`
-            : `\n  Observation only this cycle: do NOT spend money (no purchases, no hiring).`;
+          allowedSpend > 0
+            ? `\n  Exemplar budget (self-funded from profits — net earnings ${netEarnings.toFixed(2)} USDT): you may buy AT MOST ONE pay-per-call deliverable this cycle, costing ≤ ${allowedSpend.toFixed(2)} USDT, from the most instructive agent (API-service calls only — NO task hiring, NO escrow). Study the purchased deliverable's structure and distill what's superior into our templates. Record the spend in the ledger (kind: observation, negative earningsUsdt).`
+            : `\n  Observation only this cycle — spending is NOT permitted: ${
+                CONFIG.studyBudgetUsdt <= 0
+                  ? "no study budget is configured."
+                  : `net earnings are ${netEarnings.toFixed(2)} USDT and study must be self-funded from profit. Earn first, then learn on the house's money.`
+              }`;
         sections.push(s);
         break;
       }

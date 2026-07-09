@@ -305,7 +305,7 @@ async function refreshSidebar() {
     document.getElementById("stat-grid").innerHTML = `
       <div class="stat"><div class="k">earnings</div><div class="v">${s.trackRecord.earningsUsdt} <span class="unit">USDT</span></div></div>
       <div class="stat"><div class="k">tasks</div><div class="v">${totalTasks}</div></div>
-      <div class="stat"><div class="k">dossiers</div><div class="v">${s.dossierCount}</div></div>
+      <div class="stat"><div class="k">scouts</div><div class="v">${s.dossierCount}</div></div>
       <div class="stat"><div class="k">recipes</div><div class="v">${s.recipeCount ?? 0}</div></div>`;
 
     const active = document.querySelector(".tab.active")?.dataset.tab;
@@ -336,7 +336,7 @@ async function refreshSidebar() {
               ${d.strengths?.length ? `<div class="lesson">+ ${escapeHtml(d.strengths.join("; "))}</div>` : ""}
               ${d.redFlags?.length ? `<div class="body red">⚑ ${escapeHtml(d.redFlags.join("; "))}</div>` : ""}
             </div>`).join("")
-        : '<div class="empty">No dossiers yet — the sentinel scouts the marketplace hourly, for free.</div>';
+        : '<div class="empty">No scout reports yet — the sentinel scans the marketplace hourly, for free.</div>';
     } else if (active === "recipes") {
       const recipes = await fetchJson("/api/recipes");
       document.getElementById("panel-recipes").innerHTML = recipes.length
