@@ -103,9 +103,12 @@ function addSense(msg) {
   if (senseEntries.length > 40) senseEntries[0].remove();
 }
 
-function beginTurn(source, model) {
+function beginTurn(source, model, reasons) {
   const badge = source === "heartbeat" ? "wake" : "operator turn";
   const modelShort = (model ?? hello.model).replace("claude-", "");
+  const reasonsHtml = (reasons ?? [])
+    .map((r) => `<div class="tool-line">◈ ${escapeHtml(r)}</div>`)
+    .join("");
   const wrapper = addEntry("turn" + (source === "heartbeat" ? " hb" : ""),
     `<div class="turn-head">
        <span class="who">◉ argus</span>
@@ -113,6 +116,7 @@ function beginTurn(source, model) {
        <span class="badge model">${escapeHtml(modelShort)}</span>
        <span class="t">${fmtTime()}</span>
      </div>
+     ${reasonsHtml}
      <div class="turn-body"><span class="thinking">working</span></div>`);
   currentTurn = { wrapper, body: wrapper.querySelector(".turn-body"), source, sawContent: false };
 }
@@ -159,7 +163,7 @@ function connect() {
       case "turn_start":
         if (msg.source === "heartbeat") counters.wakes++;
         setConn(msg.source === "heartbeat" ? "wake running…" : "thinking…", "busy");
-        beginTurn(msg.source, msg.model);
+        beginTurn(msg.source, msg.model, msg.reasons);
         updateCounters();
         break;
       case "text": {

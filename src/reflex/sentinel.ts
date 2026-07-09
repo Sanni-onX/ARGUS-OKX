@@ -27,10 +27,24 @@ export interface WakeReason {
   detail: string;
   /** Task text for recipe matching / prompt context. */
   taskText?: string;
+  /** Marketplace jobId (new_matching_task) — used to re-queue on wake failure. */
+  jobId?: string;
   /** Matched recipe id (fast lane), if any. */
   recipeId?: string;
   /** true → use the strong model; false → fast model is fine. */
   highStakes: boolean;
+}
+
+/**
+ * A failed wake must not silently consume a task's "new" status. Removing the
+ * jobIds from the known set makes the next sensing pass re-match and retry.
+ */
+export function requeueTasks(jobIds: string[]): void {
+  if (jobIds.length === 0) return;
+  const snap = loadSnapshot();
+  const drop = new Set(jobIds);
+  snap.knownTaskIds = snap.knownTaskIds.filter((id) => !drop.has(id));
+  saveSnapshot(snap);
 }
 
 export interface SenseReport {
@@ -209,6 +223,7 @@ export async function senseOnce(): Promise<SenseReport> {
           kind: "new_matching_task",
           detail: `new task ${t.jobId}: "${t.title ?? "untitled"}" (${t.tokenAmount ?? "?"} ${t.tokenSymbol ?? ""})`,
           taskText: taskText(t),
+          jobId: t.jobId,
           recipeId: recipeMatches[0]?.recipe.id,
           // A recipe makes it routine; a novel job needs the strong model's judgment.
           highStakes: recipeMatches.length === 0,

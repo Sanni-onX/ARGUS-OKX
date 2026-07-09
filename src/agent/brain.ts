@@ -30,10 +30,16 @@ export async function runBrainTurn(
   opts: BrainTurnOptions = {},
 ): Promise<BrainTurnResult> {
   const result: BrainTurnResult = { finalText: "" };
+  let stderrTail = "";
 
   const stream = query({
     prompt,
     options: {
+      // Capture subprocess stderr so failures carry their real cause
+      // (missing/invalid API key, etc.) instead of a bare exit code.
+      stderr: (data: string) => {
+        stderrTail = (stderrTail + data).slice(-2000);
+      },
       model: opts.model ?? CONFIG.model,
       cwd: CONFIG.rootDir,
       maxTurns: CONFIG.maxTurns,
@@ -60,7 +66,8 @@ export async function runBrainTurn(
     },
   });
 
-  for await (const message of stream) {
+  try {
+    for await (const message of stream) {
     const msg = message as Record<string, any>;
     switch (msg.type) {
       case "system":
@@ -86,6 +93,10 @@ export async function runBrainTurn(
         if (typeof msg.session_id === "string") result.sessionId = msg.session_id;
         break;
     }
+    }
+  } catch (err) {
+    const base = err instanceof Error ? err.message : String(err);
+    throw new Error(stderrTail ? `${base} — stderr: ${stderrTail.trim().slice(-500)}` : base);
   }
 
   return result;

@@ -10,7 +10,7 @@ import { createA2mcpRouter } from "./a2mcp/router.js";
 import { ensureCommsReady } from "./comms/bootstrap.js";
 import { listRecipes } from "./recipes/store.js";
 import { ensureWalletSession } from "./reflex/onchainos.js";
-import { createSentinel, type SenseReport, type WakeReason } from "./reflex/sentinel.js";
+import { createSentinel, requeueTasks, type SenseReport, type WakeReason } from "./reflex/sentinel.js";
 import {
   loadDossiers,
   loadState,
@@ -44,7 +44,7 @@ type ServerEvent =
       heartbeat: { running: boolean; everyMinutes: number };
       busy: string | null;
     }
-  | { type: "turn_start"; source: TurnSource; prompt?: string; model?: string }
+  | { type: "turn_start"; source: TurnSource; prompt?: string; model?: string; reasons?: string[] }
   | { type: "text"; source: TurnSource; text: string }
   | { type: "tool"; source: TurnSource; label: string }
   | { type: "turn_end"; source: TurnSource; costUsd?: number; numTurns?: number; error?: string }
@@ -65,13 +65,13 @@ function broadcast(event: ServerEvent): void {
 async function executeTurn(
   source: TurnSource,
   prompt: string,
-  opts: { resume?: string; model?: string } = {},
-): Promise<void> {
+  opts: { resume?: string; model?: string; reasons?: string[] } = {},
+): Promise<boolean> {
   // Auth note: the Agent SDK uses ANTHROPIC_API_KEY when set, otherwise the
   // machine's Claude Code login. A genuine auth failure surfaces as a turn error.
   if (busyWith) {
     broadcast({ type: "busy", label: busyWith });
-    return;
+    return false;
   }
   busyWith = source;
   broadcast({
@@ -79,6 +79,7 @@ async function executeTurn(
     source,
     prompt: source === "chat" ? prompt : undefined,
     model: opts.model ?? CONFIG.model,
+    reasons: opts.reasons,
   });
   try {
     const result = await runBrainTurn(prompt, {
@@ -91,12 +92,14 @@ async function executeTurn(
       saveState({ chatSessionId: result.sessionId });
     }
     broadcast({ type: "turn_end", source, costUsd: result.costUsd, numTurns: result.numTurns });
+    return true;
   } catch (err) {
     broadcast({
       type: "turn_end",
       source,
       error: err instanceof Error ? err.message : String(err),
     });
+    return false;
   } finally {
     busyWith = null;
   }
@@ -119,7 +122,15 @@ const sentinel = createSentinel({
   async executeWake(reasons: WakeReason[], model: string) {
     if (busyWith) return; // brain occupied — sentinel will re-detect next poll if still relevant
     saveState({ lastHeartbeat: new Date().toISOString() });
-    await executeTurn("heartbeat", wakePrompt(reasons), { model });
+    const ok = await executeTurn("heartbeat", wakePrompt(reasons), {
+      model,
+      reasons: reasons.map((r) => `${r.kind}: ${r.detail}`),
+    });
+    if (!ok) {
+      // Don't let a failed wake eat the opportunity — re-queue matched tasks
+      // so the next sensing pass retries them.
+      requeueTasks(reasons.flatMap((r) => (r.jobId ? [r.jobId] : [])));
+    }
   },
 });
 
