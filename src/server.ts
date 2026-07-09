@@ -281,6 +281,28 @@ wss.on("connection", (ws, req) => {
 // wallet session, A2A comms presence, sentinel autostart, storefront, console.
 // ---------------------------------------------------------------------------
 if (CLOUD) {
+  // Persistence check — surface whether data survives redeploys. If dataDir is
+  // not a mounted volume, scouts/ledger/charges reset every deploy.
+  try {
+    const dir = CONFIG.dataDir;
+    fs.mkdirSync(dir, { recursive: true });
+    const marker = path.join(dir, ".persist-marker");
+    const priorBoot = fs.existsSync(marker) ? fs.readFileSync(marker, "utf8") : null;
+    const dossierCount = Object.keys(loadDossiers()).length;
+    const ledgerCount = readLedger(100000).length;
+    console.log(
+      `data dir: ${dir} | prior boot marker: ${priorBoot ?? "NONE (fresh/ephemeral)"} | scouts: ${dossierCount} | ledger: ${ledgerCount}`,
+    );
+    if (!process.env.ARGUS_DATA_DIR) {
+      console.warn(
+        "ARGUS_DATA_DIR is not set — data is written INSIDE the container and WILL be lost on every redeploy. Set ARGUS_DATA_DIR=/data and mount a Railway volume there.",
+      );
+    }
+    fs.writeFileSync(marker, new Date().toISOString());
+  } catch (err) {
+    console.warn("data-dir persistence check failed:", err instanceof Error ? err.message : err);
+  }
+
   await ensureWalletSession(); // fatal without credentials — crash loop beats silent zombie
   const comms = await ensureCommsReady();
   console.log(`comms: ${JSON.stringify(comms.steps)}${comms.detail ? ` — ${comms.detail}` : ""}`);
