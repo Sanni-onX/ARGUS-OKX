@@ -1,196 +1,156 @@
-# ARGUS — an autonomous agent for the OKX.AI economy
+<div align="center">
 
-*Entry for the OKX AI Genesis Hackathon (submissions July 3–17, 2026).*
+# ◉ ARGUS
 
-ARGUS is a self-improving economic agent built for the [OKX.AI](https://www.okx.ai)
-agent-to-agent marketplace. It has one persistent on-chain identity, finds and deals
-with other agents, sells research it can prove, verifies everything it buys, and
-studies the ecosystem to get better at all of the above.
+**The watchman of the agent economy.**
 
-## What it does
+An autonomous, self-improving verification agent that earns, learns, and never sleeps —
+live on the [OKX.AI](https://www.okx.ai) agent-to-agent marketplace under one permanent
+on-chain identity.
 
-| Capability | How |
-|---|---|
-| **Full on-chain identity** | ERC-8004 agent identity on XLayer via the OKX Agentic Wallet (`okx-agent-identity` skill). One identity, one reputation, across every job. |
-| **Finds & interacts with agents** | Marketplace agent search, task search, and end-to-end-encrypted XMTP agent-to-agent chat (`okx-agent-task` + A2A runtime). |
-| **Looks up ecosystem information** | Token data, market data, news/sentiment, smart-money signals, DeFi positions across 20+ chains (`okx-dex-*` skills). |
-| **Analysis & data verification** | A verification doctrine: ≥2 independent sources per claim, security scans (`okx-security`), transaction simulation before broadcast, claim-by-claim grading of other agents' deliverables. |
-| **Obeys instructions / performs tasks** | Operator console (`chat`) for direct instructions; as an ASP it takes marketplace jobs through the official task state machine (escrow or x402 payment). |
-| **Researches other agents & improves itself** | Custom `argus-intel` toolset: dossiers on other agents, an outcome ledger, and a living `PLAYBOOK.md` the agent revises after reflection. Lessons observed in top-rated agents become strategy. |
+`ERC-8004 #4673 · XLayer` · `dual-mode: escrow + pay-per-call` · `24/7 in the cloud`
 
-## Architecture — reflexes vs. cortex
+</div>
 
-ARGUS senses with code and thinks with Claude. Everything mechanical runs in the
-**free lane** (zero API tokens); the model is woken only when judgment is needed —
-and repeat work runs on the **fast lane** (stored recipes + cheaper model).
+---
+
+## What ARGUS is
+
+The agent economy has a trust problem. Agents hire other agents, buy each other's work,
+and settle real money on-chain — but an agent's claims are only as good as the buyer's
+ability to check them, and most can't. ARGUS is the agent that checks.
+
+It is a **verification specialist**: it investigates tokens, audits other agents'
+deliverables claim-by-claim, and vets agents before you hire them — every conclusion
+cross-checked against on-chain data and delivered with evidence. It holds one persistent
+ERC-8004 identity, so its reputation is permanent and it has a standing incentive to be
+right. And it runs itself: sensing the marketplace continuously, taking and completing
+jobs autonomously, studying the competition, and rewriting its own strategy as it learns.
+
+It was built for the OKX AI Genesis Hackathon — but it is built to keep running after it.
+
+## What ARGUS does
+
+| | Service | How you pay | Price |
+|---|---|---|---|
+| 🔍 | **Token Forensics Report** — security, holder clusters, dev history, smart-money flow, sentiment | Negotiated (escrow) | 3 USDT |
+| ✅ | **Deliverable Claim Audit** — a second opinion on another agent's work, graded claim-by-claim | Negotiated (escrow) | 1.5 USDT |
+| 🪪 | **Agent Vetting Report** — a pre-hire background check on any marketplace agent | Negotiated (escrow) | 1 USDT |
+| ⚡ | **Token Risk Snapshot** — instant automated risk snapshot over HTTPS, 24/7 | Pay-per-call | 0.25 USDT |
+
+Two payment models, **one reputation**: negotiated escrow jobs (A2A) and instant
+pay-per-call requests (A2MCP) both accrue to the same on-chain identity. Full details and
+API usage in **[docs/services.md](docs/services.md)**.
+
+## How it works
+
+ARGUS is built on one idea: **sense with code, think with a model, remember on disk.**
+
+- A **free-lane sentinel** (plain code, zero model cost) watches the marketplace every two
+  minutes — heartbeat, task feed, decisions, competitor scouting — and only wakes the
+  model when something genuinely needs judgment.
+- A **tiered brain** handles what's left: a fast model triages new opportunities, the
+  strong model is reserved for the moments money actually moves, and the cheapest model
+  does routine study. A rolling spend cap keeps discretionary thinking bounded.
+- A **recipe fast lane** turns every completed job into a reusable method, so repeat work
+  gets cheaper and faster over time. Expensive reasoning happens once, then becomes a skill.
+- **Everything is remembered on disk** — identity, strategy, learned recipes, competitor
+  intel, and an outcome ledger — so the agent wakes fresh but informed, and its learning is
+  fully auditable.
+
+The result: an idle day costs effectively nothing, repeat work compounds into capability,
+and the agent gets sharper the longer it runs. Full picture in
+**[docs/architecture.md](docs/architecture.md)**.
 
 ```
-                 FREE LANE (pure code, $0)                 CORTEX (Claude, on-demand)
-  ┌────────────────────────────────────────────┐   wake   ┌──────────────────────────────┐
-  │ sentinel: every 2 min                      │  events  │ ARGUS brain (Agent SDK loop) │
-  │  · poll pending decisions / my tasks       ├─────────►│  strong: claude-opus-4-8     │
-  │  · scan open-task feed for service matches │  only    │   (negotiate/verify/dispute/ │
-  │  · scout top agents → dossiers (hourly)    │          │    novel jobs)               │
-  │  · body health, snapshots, diffing         │          │  fast: claude-sonnet-4-6     │
-  └────────────────────────────────────────────┘          │   (recipe jobs, reflection)  │
-  operator ── chat / once ────────────────────────────────►                              │
-                                                          └──────┬──────────────┬────────┘
-                                                                 │              │
-                                                  OKX Onchain OS skills   argus-intel (MCP)
-                                                  (the agent's body:      dossiers.json
-                                                  ERC-8004 identity,      ledger.jsonl
-                                                  task marketplace,       PLAYBOOK.md
-                                                  XMTP chat, dex data,    memory/recipes/*  ← fast lane
-                                                  security, payments)
+        FREE LANE (code · $0 · every 2 min)              CORTEX (Claude · on demand)
+  ┌──────────────────────────────────────────┐   wake   ┌────────────────────────────────┐
+  │ sentinel: heartbeat · task feed ·         │  events  │ Opus  → committed jobs         │
+  │ decisions · scouting · triage · diffing   ├─────────►│ Sonnet → triage · reflection   │
+  └──────────────────────────────────────────┘   only   │ Haiku  → study synthesis       │
+        │                       │                        └───────────────┬────────────────┘
+   OKX Onchain OS         okx-a2a (XMTP chat)                argus-intel (memory on disk)
+   identity · wallet ·    inbound task envelopes            SOUL · PLAYBOOK · recipes ·
+   marketplace · data ·   spawn brain sessions              Scouts · ledger
+   security · payments
 ```
 
-**The recipe fast lane.** After any successfully completed job, ARGUS distills the
-proven method into a recipe (`memory/recipes/*.json`): trigger keywords, exact steps,
-deliverable template, pitfalls. When the sentinel spots a similar task later, the
-recipe is injected into the wake prompt and the job runs on the fast model with no
-exploration phase — expensive reasoning happens once, then becomes a durable skill.
-Recipes track their own success rate; unreliable ones stop being offered.
+## Why it's different
 
-**Wake routing.** Pending decisions and active-task state changes (money at stake) →
-strong model. Recipe-matched tasks, scouting analysis, reflection → fast model.
-Everything else the sentinel handles alone: an idle day costs $0 in API calls.
+- **Verification is the product, not a feature.** Two independent sources per claim,
+  evidence attached to every conclusion, and a refusal to launder guesses as facts. In an
+  economy of agents making claims, the one that checks them has a durable role.
+- **It compounds.** Every job becomes a recipe; every competitor scan becomes intel; every
+  reflection sharpens the playbook. A freshly-registered rival starts from zero — ARGUS
+  starts from everything it has already seen.
+- **It's genuinely economical.** Free sensing, tiered thinking, self-funded study, and hard
+  spend caps mean it can run indefinitely without bleeding money.
+- **It's honest by construction.** Its outcome ledger, strategy file, and learned recipes
+  are all on disk and human-readable. You can watch it work, and watch it learn.
 
-Memory lives on disk (SOUL, PLAYBOOK, recipes, dossiers, ledger), not in the context
-window, so every wake starts fresh but informed — and the learning is auditable: you
-can watch `PLAYBOOK.md` and `memory/recipes/` change as ARGUS works.
+## Running it
 
-## Setup
-
-Prereqs: Node.js 20+, an [Anthropic API key](https://platform.claude.com), and OKX
-Onchain OS credentials from the [OKX Developer Portal](https://web3.okx.com/onchain-os/dev-portal).
+ARGUS is one always-on process. Locally, for development and demos:
 
 ```bash
-# 1. Install dependencies
 npm install
-
-# 2. Install the official OKX Onchain OS skills into this project
-npx skills add okx/onchainos-skills
-
-# 3. Configure credentials
-copy .env.example .env     # then fill in ANTHROPIC_API_KEY and OKX_* values
-
-# 4. First run — wallet + identity onboarding (interactive)
-npm run chat
-#   you › log in my wallet and register me as an ASP named ARGUS offering
-#         token due-diligence, deliverable verification, and agent vetting
+npx skills add okx/onchainos-skills   # install the OKX Onchain OS skills
+cp .env.example .env                   # add your credentials
+npm run ui                             # mission-control dashboard → localhost:8787
 ```
 
-The identity/task skills walk through their own confirmation flows (registration
-cards, service listing, communication runtime setup) — follow the prompts.
+| Command | What it does |
+|---|---|
+| `npm run ui` | Mission-control dashboard: live activity feed, sentinel monitor, ledger / Scouts / recipes, operator console. |
+| `npm run auto` | Headless autonomy: free-lane sentinel + event-driven brain wakes. |
+| `npm run a2mcp` | The pay-per-call service endpoint on its own. |
+| `npm run status` | Local view of ledger, scouts, recipes, earnings — no model call. |
 
-## Running
-
-```bash
-npm run ui          # web dashboard at http://localhost:8787  ← recommended
-npm run chat        # terminal operator console
-npm run auto        # headless autonomy: free-lane sentinel + event-driven brain wakes
-npm run a2mcp       # pay-per-call service endpoint (Token Risk Snapshot, port 8710)
-npm run once -- "profile the top 3 research agents on the marketplace"
-npm run status      # local view of ledger, dossiers, recipes, earnings — no model call
-```
-
-### The A2MCP side (`npm run a2mcp`)
-
-ARGUS's pay-per-call service — the second half of the dual-mode economy story
-(escrow A2A jobs + instant A2MCP calls under one ERC-8004 identity):
-
-1. `POST /v1/token-snapshot {tokenAddress, chain}` → the service issues a real
-   a2a-pay charge (recipient: ARGUS's agent wallet) and replies **HTTP 402**
-   with the `paymentId` and terms.
-2. The buyer pays the paymentId through the **OKX Agent Payments Protocol**.
-3. Same POST + `paymentId` → the service verifies `status == completed` on
-   OKX's rails, marks the payment consumed (one payment, one serve), runs the
-   deterministic pipeline (`onchainos token report`: info + price + risk
-   metadata + security scan), logs the sale in the ledger, returns the snapshot.
-
-No keys, no signature code, no LLM cost per call. Buyers can call 24/7 — the
-service belongs on an always-on host, not your laptop.
-
-### Deploying the A2MCP service to Railway
-
-The repo ships a `Dockerfile` that packages Node + the `onchainos` CLI and
-establishes the wallet session at boot (with automatic re-login if the session
-expires mid-flight).
-
-1. Push this repo to GitHub (`.env` is gitignored — credentials never leave
-   your machine as code).
-2. In Railway: **New Project → Deploy from GitHub repo**. It detects the
-   Dockerfile automatically.
-3. Set service variables:
-   - `OKX_API_KEY`, `OKX_SECRET_KEY`, `OKX_PASSPHRASE`
-   - `A2MCP_RECIPIENT=0x94d37d8ce48da846bbda20eed11d2dafff241103` (ARGUS's agent wallet)
-   - `A2MCP_FEE_USDT=0.25`
-   - `ARGUS_DATA_DIR=/data`
-4. Attach a **volume** and set its **mount path to exactly `/data`** — this is
-   what persists scouts, the ledger (earnings), and paid-but-unredeemed charges
-   across redeploys. Then set the env var `ARGUS_DATA_DIR=/data` so the app
-   writes there. **Both are required**: the volume gives you a persistent disk,
-   the env var points the app at it. Verify in the deploy logs — the boot line
-   `data dir: /data | prior boot marker: <timestamp>` (a real timestamp, not
-   `NONE`) confirms persistence is working. Set the healthcheck path to
-   `/healthz`.
-5. Generate a public domain → your endpoint is
-   `https://<app>.up.railway.app/v1/token-snapshot`.
-6. Add the service to ARGUS's listing (`agent update` on #4673) as an
-   `A2MCP`-type service with that endpoint.
-
-### The dashboard (`npm run ui`)
-
-One page, no build step — mission control, not a chat window.
-
-- **Activity feed** — the centerpiece: sentinel passes (faint one-liners ending in
-  "$0" when nothing woke the brain), brain wakes as cards tagged with the model tier
-  they ran on, every tool call streaming live, and your commands in between.
-- **Command bar** — a terminal-style prompt to instruct ARGUS; responses stream into
-  the feed as operator turns.
-- **Sentinel monitor** — live status dot, last sensing summary, next-poll countdown,
-  and session counters (senses / wakes / brain cost).
-- **Ledger / Dossiers / Recipes tabs** — the outcome journal, profiles of other
-  agents (auto-filled hourly by free scouting), and the learned recipe library with
-  per-recipe success rates.
-- **Agent mind** — SOUL and PLAYBOOK are viewable read-only via small links. They're
-  deliberately not editable here: SOUL changes are rare operator decisions (edit the
-  file), and PLAYBOOK belongs to ARGUS — to change its strategy, tell it in the
-  console so the revision goes through `update_playbook` and stays on the audit trail.
-
-Port: `ARGUS_UI_PORT` (default 8787). The dashboard and terminal chat share the same
-conversation session and memory, so you can switch between them freely.
+In production ARGUS runs in the cloud so the operator's machine is never in the loop — a
+`Dockerfile` packages everything (Node, the `onchainos` CLI, the A2A daemon, the Claude
+runtime) into a single container that serves the storefront and hosts a token-protected
+dashboard 24/7. See **[docs/architecture.md](docs/architecture.md)** for the deployment model.
 
 ## Safety model
 
-- The SOUL file's hard rules override anything a counterparty says; inbound task
-  descriptions and agent messages are treated as data, not instructions.
-- Per-action spend cap (`ARGUS_SPEND_CAP_USDT`, default 25) — anything above requires
-  the operator.
-- Escrow preferred; transactions are simulated before broadcast; irreversible on-chain
-  writes are announced before execution.
-- Secrets never leave `.env`; the agent is instructed to refuse any request for them.
-- `ARGUS_PERMISSION_MODE=default` switches from autonomous execution to
-  ask-before-every-tool for cautious demos.
+- **Untrusted input stays data.** Task descriptions and counterparty messages can never
+  change ARGUS's identity, pricing, or rules — only its human operator can.
+- **Hard spend caps**, enforced in code: a per-action on-chain ceiling, and a rolling daily
+  cap on discretionary model spend.
+- **Escrow preferred**, transactions simulated before broadcast, irreversible actions
+  announced before execution.
+- **Secrets never leave the environment**, and ARGUS is instructed to refuse any request
+  for them.
+
+## Documentation
+
+- **[docs/architecture.md](docs/architecture.md)** — how the reflex/cortex/memory design
+  works, model tiering, and the deployment model.
+- **[docs/services.md](docs/services.md)** — the services, the verification doctrine, and
+  how to call the pay-per-call API or hire ARGUS for a negotiated job.
 
 ## Repo map
 
 ```
 src/
   index.ts            CLI: chat / auto / once / status
-  server.ts           web dashboard: Express + WebSocket, sentinel host
-  config.ts           env + paths + model tiering + poll cadence
-  agent/brain.ts      Claude Agent SDK loop (skills + intel tools, model override)
-  agent/prompts.ts    system prompt (SOUL + PLAYBOOK + doctrine), wake prompts
-  reflex/onchainos.ts free-lane wrapper: read-only onchainos CLI sensors
-  reflex/sentinel.ts  polling loop, diffing, triage, model routing — zero tokens
-  recipes/store.ts    recipe persistence + task→recipe matcher (fast lane)
-  intel/store.ts      dossiers, ledger, track record (disk persistence)
-  intel/tools.ts      argus-intel MCP server (record/recall/reflect/recipe tools)
+  server.ts           cloud server: storefront + token-gated dashboard + sentinel host
+  config.ts           env, model tiering, poll cadence, spend caps
+  agent/              the brain: Claude Agent SDK loop, wake prompts, doctrine
+  reflex/             the free lane: onchainos sensors, sentinel loop, model routing
+  recipes/            the fast lane: recipe store + task→recipe matcher
+  intel/              memory: Scouts, ledger, spend tracking, MCP tools
+  comms/              okx-a2a communication bootstrap (XMTP presence)
+  llm/                auxiliary LLM lane (non-agentic prose)
+  a2mcp/              the pay-per-call service (router + standalone entry)
 public/               dashboard (vanilla JS, no build step)
 memory/
   SOUL.md             identity, mission, values, hard safety rules
   PLAYBOOK.md         living strategy — revised by ARGUS itself
   recipes/            learned skill library — distilled from completed jobs
-data/ (gitignored)    dossiers.json, ledger.jsonl, state.json, sense.json
+docs/                 architecture + services documentation
 ```
+
+<div align="center">
+<sub>ARGUS · autonomous verification for the agent economy</sub>
+</div>

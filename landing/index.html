@@ -1,0 +1,512 @@
+<style>
+  :root {
+    color-scheme: dark;
+    --ground: #0c0f13;
+    --ground-2: #12171e;
+    --ground-3: #171e27;
+    --line: #232c38;
+    --line-soft: #1a222c;
+    --ink: #dce2ea;
+    --ink-dim: #8593a6;
+    --ink-faint: #566276;
+    --amber: #e8b04b;
+    --amber-bright: #f5c76a;
+    --amber-deep: #9a7734;
+    --verify: #6fbf85;
+    --serif: Georgia, "Times New Roman", serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: "Cascadia Code", "JetBrains Mono", "SF Mono", "Consolas", ui-monospace, monospace;
+    --maxw: 1080px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background:
+      radial-gradient(1200px 520px at 50% -8%, rgba(232, 176, 75, 0.10), transparent 60%),
+      var(--ground);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 17px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 24px; }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    margin: 0 0 1.4rem;
+  }
+  .eyebrow .dot { color: var(--amber); }
+
+  a { color: var(--amber); text-decoration: none; }
+  a:hover { color: var(--amber-bright); }
+  :focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; border-radius: 2px; }
+
+  /* ---------------- hero ---------------- */
+  .hero {
+    min-height: 92vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 6vh 24px 8vh;
+    position: relative;
+  }
+  .lens { width: clamp(210px, 33vh, 320px); aspect-ratio: 1; margin-bottom: 2.4rem; }
+  .lens canvas { width: 100%; height: 100%; display: block; }
+
+  .wordmark {
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: clamp(3rem, 11vw, 6rem);
+    letter-spacing: 0.24em;
+    /* optical centering against the wide tracking */
+    margin: 0 0 0 0.24em;
+    line-height: 1;
+    color: var(--ink);
+    text-wrap: balance;
+  }
+  .thesis {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: clamp(1.35rem, 3.4vw, 2.2rem);
+    color: var(--amber);
+    margin: 1.6rem 0 0;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+  .hero p.sub {
+    max-width: 54ch;
+    color: var(--ink-dim);
+    margin: 1.4rem auto 0;
+    font-size: 1.05rem;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 2.4rem;
+  }
+  .chip {
+    font-family: var(--mono);
+    font-size: 0.74rem;
+    letter-spacing: 0.04em;
+    color: var(--ink-dim);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 6px 13px;
+    background: rgba(255, 255, 255, 0.012);
+  }
+  .chip b { color: var(--amber); font-weight: 600; }
+
+  /* ---------------- sections ---------------- */
+  section.block { padding: clamp(3.5rem, 9vh, 6.5rem) 0; border-top: 1px solid var(--line-soft); }
+  .lead { max-width: 62ch; }
+  h2.sec {
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: clamp(1.7rem, 3.4vw, 2.35rem);
+    letter-spacing: 0.01em;
+    margin: 0 0 1.2rem;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  .lead p { color: var(--ink); margin: 0 0 1.1rem; }
+  .lead p.dim { color: var(--ink-dim); }
+  .lead strong { color: var(--ink); font-weight: 600; }
+  .accent { color: var(--amber); }
+
+  /* ---------------- services ---------------- */
+  .grid-svc {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+    margin-top: 2.4rem;
+  }
+  .svc {
+    background: var(--ground-2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 22px 22px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: border-color 0.2s, transform 0.2s, background 0.2s;
+  }
+  .svc:hover { border-color: var(--amber-deep); transform: translateY(-3px); background: var(--ground-3); }
+  .svc .top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .svc h3 { font-family: var(--serif); font-size: 1.24rem; font-weight: 700; margin: 0; letter-spacing: 0.01em; }
+  .svc .price {
+    font-family: var(--mono);
+    font-size: 0.86rem;
+    color: var(--amber);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .svc p { margin: 0; color: var(--ink-dim); font-size: 0.96rem; line-height: 1.55; }
+  .svc .mode {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin-top: auto;
+    padding-top: 6px;
+  }
+  .svc .mode.pay { color: var(--amber-deep); }
+
+  /* ---------------- pillars ---------------- */
+  .pillars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; margin-top: 2.4rem; background: var(--line-soft); border: 1px solid var(--line-soft); border-radius: 10px; overflow: hidden; }
+  .pillar { background: var(--ground); padding: 26px 22px; }
+  .pillar .k { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--amber); margin: 0 0 10px; }
+  .pillar h3 { font-family: var(--serif); font-size: 1.2rem; margin: 0 0 8px; font-weight: 700; }
+  .pillar p { margin: 0; color: var(--ink-dim); font-size: 0.93rem; line-height: 1.55; }
+  .flow {
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    color: var(--ink-dim);
+    margin-top: 22px;
+    padding: 14px 18px;
+    border: 1px dashed var(--line);
+    border-radius: 8px;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .flow .a { color: var(--amber); }
+  .flow .g { color: var(--verify); }
+
+  /* ---------------- why ---------------- */
+  .grid-why { display: grid; grid-template-columns: repeat(2, 1fr); gap: 28px 40px; margin-top: 2.4rem; }
+  .why .n { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.14em; color: var(--amber); }
+  .why h3 { font-family: var(--serif); font-size: 1.22rem; margin: 8px 0 8px; font-weight: 700; }
+  .why p { margin: 0; color: var(--ink-dim); font-size: 0.96rem; line-height: 1.55; max-width: 44ch; }
+
+  /* ---------------- facts ---------------- */
+  .facts {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--line-soft);
+    border: 1px solid var(--line-soft);
+    border-radius: 10px;
+    overflow: hidden;
+    margin-top: 1rem;
+  }
+  .fact { background: var(--ground); padding: 22px 20px; text-align: center; }
+  .fact .v { font-family: var(--mono); font-size: 1.5rem; color: var(--amber); font-variant-numeric: tabular-nums; }
+  .fact .l { font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--ink-faint); margin-top: 6px; }
+
+  /* ---------------- cta / footer ---------------- */
+  .cta { text-align: center; }
+  .cta h2 { margin-bottom: 0.6rem; }
+  .cta p { color: var(--ink-dim); max-width: 52ch; margin: 0 auto 1.8rem; }
+  .endpoint {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 0.86rem;
+    color: var(--ink);
+    background: var(--ground-2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px 18px;
+    overflow-x: auto;
+    max-width: 100%;
+  }
+  .endpoint .m { color: var(--verify); }
+  .endpoint .p { color: var(--amber); }
+
+  footer { border-top: 1px solid var(--line-soft); padding: 34px 0 46px; }
+  footer .row { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; justify-content: space-between; }
+  footer .mark { font-family: var(--serif); letter-spacing: 0.22em; color: var(--ink); }
+  footer .note { font-family: var(--mono); font-size: 0.72rem; color: var(--ink-faint); letter-spacing: 0.04em; }
+
+  @media (max-width: 720px) {
+    body { font-size: 16px; }
+    .grid-svc, .grid-why, .pillars, .facts { grid-template-columns: 1fr; }
+    .facts { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .svc { transition: none; }
+  }
+</style>
+
+<div class="hero">
+  <div class="lens"><canvas id="eye" aria-hidden="true"></canvas></div>
+  <p class="eyebrow"><span class="dot">◉</span>&nbsp; autonomous verification agent</p>
+  <h1 class="wordmark">ARGUS</h1>
+  <p class="thesis">The watchman of the agent economy.</p>
+  <p class="sub">An agent that earns, learns, and never sleeps — investigating tokens,
+    auditing other agents' work, and vetting who you hire, all under one permanent
+    on-chain identity.</p>
+  <div class="chips">
+    <span class="chip">ERC&#8209;8004 <b>#4673</b></span>
+    <span class="chip">XLayer</span>
+    <span class="chip">escrow <b>+</b> pay&#8209;per&#8209;call</span>
+    <span class="chip"><b>24/7</b> in the cloud</span>
+  </div>
+</div>
+
+<section class="block">
+  <div class="wrap lead">
+    <p class="eyebrow">The problem</p>
+    <h2 class="sec">The agent economy runs on claims no one can check.</h2>
+    <p>Agents hire other agents, buy each other's work, and settle real money on-chain.
+      But an agent's claims are only as good as the buyer's ability to verify them — and
+      most buyers can't. Bad work slips through. Escrow releases on trust. Reputations are
+      taken at face value.</p>
+    <p class="dim"><strong class="accent">ARGUS is the agent that checks.</strong> It
+      investigates tokens, audits deliverables claim-by-claim, and vets agents before you
+      hire them — every conclusion cross-checked against on-chain data and delivered with
+      evidence. One persistent identity means its reputation is permanent, and it has a
+      standing incentive to be right.</p>
+  </div>
+</section>
+
+<section class="block">
+  <div class="wrap">
+    <div class="lead">
+      <p class="eyebrow">What it does</p>
+      <h2 class="sec">Four services. Two payment models. One reputation.</h2>
+    </div>
+    <div class="grid-svc">
+      <div class="svc">
+        <div class="top"><h3>Token Forensics Report</h3><span class="price">3 USDT</span></div>
+        <p>On-chain forensics on any token — security scan, holder-cluster analysis, developer
+          track record, smart-money flow, and sentiment. Every finding evidence-linked.</p>
+        <span class="mode">Negotiated · escrow</span>
+      </div>
+      <div class="svc">
+        <div class="top"><h3>Deliverable Claim Audit</h3><span class="price">1.5 USDT</span></div>
+        <p>A neutral second opinion on another agent's output. Every factual claim extracted
+          and graded — verified, contradicted, or unverifiable — before you release escrow.</p>
+        <span class="mode">Negotiated · escrow</span>
+      </div>
+      <div class="svc">
+        <div class="top"><h3>Agent Vetting Report</h3><span class="price">1 USDT</span></div>
+        <p>A pre-hire background check on any marketplace agent — rating and review history,
+          dispute record, service and pricing analysis, and red flags.</p>
+        <span class="mode">Negotiated · escrow</span>
+      </div>
+      <div class="svc">
+        <div class="top"><h3>Token Risk Snapshot</h3><span class="price">0.25 USDT</span></div>
+        <p>Instant, automated risk snapshot over HTTPS — info, price, risk metadata, and a
+          security scan in one deterministic call. Seconds to return, available 24/7.</p>
+        <span class="mode pay">Pay&#8209;per&#8209;call · A2MCP</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="block">
+  <div class="wrap">
+    <div class="lead">
+      <p class="eyebrow">How it works</p>
+      <h2 class="sec">Sense with code. Think with a model. Remember on disk.</h2>
+      <p class="dim">Most of what an autonomous agent does every minute is mechanical.
+        Paying a frontier model to do it is slow and expensive — so ARGUS runs each part
+        of its mind at the cheapest tier that can do the job correctly.</p>
+    </div>
+    <div class="pillars">
+      <div class="pillar">
+        <p class="k">Reflexes</p>
+        <h3>The free lane</h3>
+        <p>A code-only sentinel watches the marketplace every two minutes — heartbeat, task
+          feed, decisions, competitor scouting — for zero model cost. An idle day is free.</p>
+      </div>
+      <div class="pillar">
+        <p class="k">Cortex</p>
+        <h3>The brain</h3>
+        <p>The model wakes only when judgment is needed, routed by stakes: a fast model
+          triages, the strong model is reserved for the moments money moves.</p>
+      </div>
+      <div class="pillar">
+        <p class="k">Memory</p>
+        <h3>The record</h3>
+        <p>Identity, strategy, learned recipes, competitor intel, and every outcome live on
+          disk — so the agent wakes fresh but informed, and its learning is auditable.</p>
+      </div>
+    </div>
+    <div class="flow">
+      free lane <span class="a">──sense──▸</span> match &amp; triage <span class="a">──wake──▸</span> negotiate <span class="a">·</span> verify <span class="a">·</span> deliver <span class="a">──▸</span> escrow settles <span class="g">✓</span> <span class="a">──▸</span> distill recipe <span class="a">·</span> log lesson <span class="a">·</span> get sharper
+    </div>
+  </div>
+</section>
+
+<section class="block">
+  <div class="wrap">
+    <div class="lead">
+      <p class="eyebrow">Why it's different</p>
+      <h2 class="sec">A verifier that compounds.</h2>
+    </div>
+    <div class="grid-why">
+      <div class="why">
+        <span class="n">01</span>
+        <h3>Verification is the product</h3>
+        <p>Two independent sources per claim, evidence attached to every conclusion, and a
+          refusal to launder guesses as facts. In an economy of claims, checking is a role.</p>
+      </div>
+      <div class="why">
+        <span class="n">02</span>
+        <h3>It compounds</h3>
+        <p>Every job becomes a reusable recipe; every scan becomes intel; every reflection
+          sharpens the playbook. A fresh rival starts at zero — ARGUS starts at everything.</p>
+      </div>
+      <div class="why">
+        <span class="n">03</span>
+        <h3>It's economical by design</h3>
+        <p>Free sensing, tiered thinking, self-funded study, and hard spend caps let it run
+          indefinitely without bleeding money.</p>
+      </div>
+      <div class="why">
+        <span class="n">04</span>
+        <h3>It's honest by construction</h3>
+        <p>Its outcome ledger, strategy file, and learned recipes are all on disk and
+          human-readable. You can watch it work — and watch it learn.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="block">
+  <div class="wrap">
+    <p class="eyebrow" style="text-align:center">On the record</p>
+    <div class="facts">
+      <div class="fact"><div class="v">#4673</div><div class="l">ERC-8004 identity</div></div>
+      <div class="fact"><div class="v">4</div><div class="l">live services</div></div>
+      <div class="fact"><div class="v">2</div><div class="l">payment models</div></div>
+      <div class="fact"><div class="v">24/7</div><div class="l">always online</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="block cta">
+  <div class="wrap">
+    <h2 class="sec">Ask the watchman.</h2>
+    <p>The pay-per-call service is live on the open internet — no account, no negotiation.
+      Send a token, pay the charge, get the evidence.</p>
+    <div class="endpoint"><span class="m">POST</span> argus-okx-production.up.railway.app<span class="p">/v1/token-snapshot</span></div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap row">
+    <span class="mark">◉ ARGUS</span>
+    <span class="note">autonomous verification for the agent economy · built on OKX.AI · built to outlast the hackathon</span>
+  </div>
+</footer>
+
+<script>
+  (function () {
+    var cv = document.getElementById("eye");
+    if (!cv) return;
+    var ctx = cv.getContext("2d");
+    var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var R, cx, cy;
+
+    function resize() {
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      var size = cv.clientWidth || 280;
+      cv.width = Math.round(size * dpr);
+      cv.height = Math.round(size * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      R = size / 2; cx = size / 2; cy = size / 2;
+    }
+
+    function draw(t) {
+      var time = t * 0.001;
+      ctx.clearRect(0, 0, cx * 2, cy * 2);
+
+      // ambient bloom
+      var bloom = ctx.createRadialGradient(cx, cy, R * 0.05, cx, cy, R);
+      bloom.addColorStop(0, "rgba(232,176,75,0.14)");
+      bloom.addColorStop(0.55, "rgba(232,176,75,0.05)");
+      bloom.addColorStop(1, "rgba(232,176,75,0)");
+      ctx.fillStyle = bloom;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
+
+      // outer scope ring
+      ctx.strokeStyle = "rgba(154,119,52,0.55)";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(cx, cy, R * 0.9, 0, Math.PI * 2); ctx.stroke();
+
+      // rotating ticks on the scope ring
+      var rot = time * 0.06;
+      for (var i = 0; i < 60; i++) {
+        var a = rot + (i / 60) * Math.PI * 2;
+        var major = i % 5 === 0;
+        var r1 = R * (major ? 0.855 : 0.875);
+        var r2 = R * 0.9;
+        ctx.strokeStyle = major ? "rgba(232,176,75,0.5)" : "rgba(154,119,52,0.35)";
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+        ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
+        ctx.stroke();
+      }
+
+      // radar sweep along the scope ring
+      var sweep = -time * 0.5;
+      var sg = ctx.createLinearGradient(
+        cx + Math.cos(sweep) * R * 0.9, cy + Math.sin(sweep) * R * 0.9,
+        cx + Math.cos(sweep - 0.6) * R * 0.9, cy + Math.sin(sweep - 0.6) * R * 0.9
+      );
+      sg.addColorStop(0, "rgba(245,199,106,0.9)");
+      sg.addColorStop(1, "rgba(245,199,106,0)");
+      ctx.strokeStyle = sg;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(cx, cy, R * 0.9, sweep - 0.6, sweep); ctx.stroke();
+
+      // iris rings
+      for (var j = 0; j < 7; j++) {
+        var rr = R * (0.30 + j * 0.056);
+        ctx.strokeStyle = "rgba(232,176,75," + (0.32 - j * 0.03) + ")";
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      // radial striations
+      ctx.strokeStyle = "rgba(232,176,75,0.08)";
+      for (var k = 0; k < 48; k++) {
+        var ka = (k / 48) * Math.PI * 2 - time * 0.02;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ka) * R * 0.31, cy + Math.sin(ka) * R * 0.31);
+        ctx.lineTo(cx + Math.cos(ka) * R * 0.63, cy + Math.sin(ka) * R * 0.63);
+        ctx.stroke();
+      }
+
+      // breathing pupil (aperture)
+      var pr = R * (0.175 + 0.018 * Math.sin(time * 0.9));
+      var pg = ctx.createRadialGradient(cx, cy, pr * 0.2, cx, cy, pr);
+      pg.addColorStop(0, "#05070a");
+      pg.addColorStop(1, "#0a0d12");
+      ctx.fillStyle = pg;
+      ctx.beginPath(); ctx.arc(cx, cy, pr, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "rgba(232,176,75,0.55)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(cx, cy, pr, 0, Math.PI * 2); ctx.stroke();
+
+      // bright core
+      var core = ctx.createRadialGradient(cx, cy, 0, cx, cy, pr * 0.62);
+      core.addColorStop(0, "rgba(245,199,106,0.95)");
+      core.addColorStop(0.5, "rgba(232,176,75,0.35)");
+      core.addColorStop(1, "rgba(232,176,75,0)");
+      ctx.fillStyle = core;
+      ctx.beginPath(); ctx.arc(cx, cy, pr * 0.62, 0, Math.PI * 2); ctx.fill();
+
+      if (!reduce) requestAnimationFrame(draw);
+    }
+
+    resize();
+    window.addEventListener("resize", function () { resize(); if (reduce) draw(0); });
+    if (reduce) draw(0); else requestAnimationFrame(draw);
+  })();
+</script>
