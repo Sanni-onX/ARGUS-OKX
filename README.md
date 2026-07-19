@@ -52,6 +52,10 @@ ARGUS is built on one idea: **sense with code, think with a model, remember on d
 - A **tiered brain** handles what's left: a fast model triages new opportunities, the
   strong model is reserved for the moments money actually moves, and the cheapest model
   does routine study. A rolling spend cap keeps discretionary thinking bounded.
+- The brain is **provider-agnostic** — it runs on OpenAI (via the Codex CLI) or Anthropic
+  (via the Claude Agent SDK), whichever is configured, with automatic fallback to the other
+  if the primary is unavailable. Inbound marketplace chat is answered by the `okx-a2a`
+  daemon running the same provider.
 - A **recipe fast lane** turns every completed job into a reusable method, so repeat work
   gets cheaper and faster over time. Expensive reasoning happens once, then becomes a skill.
 - **Everything is remembered on disk** — identity, strategy, learned recipes, competitor

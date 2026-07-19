@@ -3,7 +3,7 @@ import path from "node:path";
 import fs from "node:fs";
 import express from "express";
 import { WebSocketServer, WebSocket } from "ws";
-import { runBrainTurn } from "./agent/brain.js";
+import { runBrainTurn, activeProvider } from "./agent/brain.js";
 import { wakePrompt } from "./agent/prompts.js";
 import { CONFIG, PATHS } from "./config.js";
 import { createA2mcpRouter } from "./a2mcp/router.js";
@@ -317,7 +317,10 @@ if (CLOUD) {
   sentinel.start();
   console.log("sentinel: started (cloud mode)");
   if (!DASH_TOKEN) console.warn("ARGUS_DASHBOARD_TOKEN not set — dashboard is UNPROTECTED.");
-  if (!process.env.ANTHROPIC_API_KEY) console.warn("ANTHROPIC_API_KEY not set — brain wakes will fail in the cloud.");
+  console.log(`brain provider: ${activeProvider()} (Anthropic fallback if configured)`);
+  if (!process.env.OPENAI_API_KEY && !process.env.ANTHROPIC_API_KEY) {
+    console.warn("Neither OPENAI_API_KEY nor ANTHROPIC_API_KEY set — brain wakes and A2A chat will fail.");
+  }
 }
 
 server.listen(PORT, () => {

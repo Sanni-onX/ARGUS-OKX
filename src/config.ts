@@ -8,10 +8,16 @@ export const CONFIG = {
   /** Project root — the agent's working directory (skills, memory, data all live here). */
   rootDir: path.resolve(here, ".."),
 
-  /** Strong model — negotiations, verification, disputes, novel jobs. */
+  /** Brain provider preference: "openai" (Codex), "anthropic" (Claude Agent SDK),
+   *  or "auto" (prefer OpenAI when its key is present, else Claude). Whichever
+   *  runs, the OTHER is used as an automatic fallback if the primary fails. */
+  brainProvider: (process.env.ARGUS_BRAIN_PROVIDER ?? "auto") as "openai" | "anthropic" | "auto",
+  /** Strong model (Anthropic path) — negotiations, verification, disputes. */
   model: process.env.ARGUS_MODEL ?? "claude-opus-4-8",
-  /** Fast model — recipe-guided jobs, scouting analysis, reflection. */
+  /** Fast model (Anthropic path) — recipe-guided jobs, scouting, reflection. */
   fastModel: process.env.ARGUS_FAST_MODEL ?? "claude-sonnet-4-6",
+  /** Model for the OpenAI (Codex) path. Empty → Codex's own default. */
+  openaiModel: process.env.ARGUS_OPENAI_MODEL || "",
   maxTurns: Number(process.env.ARGUS_MAX_TURNS ?? 60),
 
   /** Sentinel (free lane) polling cadence — costs no API tokens. */
