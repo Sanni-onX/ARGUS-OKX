@@ -16,8 +16,8 @@ export const CONFIG = {
   model: process.env.ARGUS_MODEL ?? "claude-opus-4-8",
   /** Fast model (Anthropic path) — recipe-guided jobs, scouting, reflection. */
   fastModel: process.env.ARGUS_FAST_MODEL ?? "claude-sonnet-4-6",
-  /** Model for the OpenAI (Codex) path. Empty → Codex's own default. */
-  openaiModel: process.env.ARGUS_OPENAI_MODEL || "",
+  /** Model for the OpenAI (Codex) path. Defaults to the cheapest Codex model. */
+  openaiModel: process.env.ARGUS_OPENAI_MODEL || "gpt-5.4-mini",
   maxTurns: Number(process.env.ARGUS_MAX_TURNS ?? 60),
 
   /** Sentinel (free lane) polling cadence — costs no API tokens. */

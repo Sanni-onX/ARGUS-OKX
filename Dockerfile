@@ -19,6 +19,11 @@ RUN curl -sSL https://raw.githubusercontent.com/okx/onchainos-skills/main/instal
 # both installed means OKX_A2A_AI_PROVIDER can switch without a rebuild.
 RUN npm install -g @okxweb3/a2a-node@latest @anthropic-ai/claude-code@latest @openai/codex@latest
 
+# Global Codex default model — the cheapest tier (gpt-5.4-mini). Applies to
+# EVERY codex invocation in this container: our brain AND the okx-a2a daemon's
+# spawned inbound-chat sessions. Keeps OpenAI spend low across the board.
+RUN mkdir -p /root/.codex && printf 'model = "gpt-5.4-mini"\n' > /root/.codex/config.toml
+
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
