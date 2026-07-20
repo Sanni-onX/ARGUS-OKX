@@ -12,7 +12,8 @@ of what was learned remains auditable.
   `npx skills add okx/onchainos-skills` setup step must have run); a `skills/` dir
   and okx entries under node_modules are the tells. 76-ish base deps only (SDK,
   express, ws, zod, dotenv, tsx, typescript) means the body was never installed.
-  (2) credentials — a real .env with OKX_API_KEY/SECRET/PASSPHRASE (and ANTHROPIC_API_KEY),
+  (2) credentials — a real .env with OKX_API_KEY/SECRET/PASSPHRASE and OPENAI_API_KEY
+  (the primary brain provider; ANTHROPIC_API_KEY is the automatic fallback, optional),
   not just .env.example with empty values;
   (3) identity — data/state.json exists AND shows a registered ERC-8004 identity.
   IMPORTANT: mere existence of data/state.json is NOT enough. A file containing only

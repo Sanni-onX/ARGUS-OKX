@@ -6,3 +6,16 @@ data/
 .DS_Store
 # vendored OKX skills live in .agents/skills (committed for reproducible container builds)
 .claude/
+
+# Local-only promo video experiments (Remotion projects) — not part of the
+# product, kept out of the public repo to avoid bloating it with rendered
+# binaries and vendored node_modules.
+/argus-90s-motion-demo/
+/argus-demo-video/
+/argus-origin-film/
+/argus-remotion-video/
+
+# One-off local debug scratch (a decoded x402 payload + the script that paid
+# it) — not project source, never meant to be committed.
+/payload.b64
+/sign_payload.py

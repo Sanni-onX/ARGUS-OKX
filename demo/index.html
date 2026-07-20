@@ -1,0 +1,725 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ARGUS — 90-second demo</title>
+<meta name="description" content="A 90-second motion introduction to ARGUS, the autonomous verification agent of the OKX.AI economy." />
+<meta name="theme-color" content="#000000" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14.5' fill='%230c0f13' stroke='%23e8b04b' stroke-width='1.5'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23e8b04b'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%230c0f13'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    color-scheme: dark;
+    --ground: #0c0f13;
+    --ink: #dce2ea;
+    --ink-dim: #8593a6;
+    --ink-faint: #566276;
+    --amber: #e8b04b;
+    --amber-bright: #f5c76a;
+    --amber-deep: #9a7734;
+    --verify: #6fbf85;
+    --danger: #d9756c;
+    --serif: Georgia, "Times New Roman", serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: "Cascadia Code", "JetBrains Mono", "SF Mono", "Consolas", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: #000;
+    color: var(--ink);
+    font-family: var(--sans);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---------- stage: fixed 16:9, scales to viewport ---------- */
+  .stage {
+    position: relative;
+    width: min(100vw, calc(100vh * 16 / 9));
+    height: min(100vh, calc(100vw * 9 / 16));
+    background:
+      radial-gradient(120% 80% at 50% 42%, rgba(232,176,75,0.06), transparent 62%),
+      var(--ground);
+    overflow: hidden;
+    container-type: size;
+    cursor: default;
+  }
+  .stage.hide-cursor { cursor: none; }
+
+  /* vignette + faint scanlines for cinematic feel */
+  .stage::after {
+    content: "";
+    position: absolute; inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(130% 100% at 50% 50%, transparent 58%, rgba(0,0,0,0.55) 100%),
+      repeating-linear-gradient(0deg, rgba(0,0,0,0) 0 3px, rgba(0,0,0,0.05) 3px 4px);
+    z-index: 40;
+  }
+
+  canvas#viz { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
+
+  /* ---------- brand corner mark ---------- */
+  .cornermark {
+    position: absolute; top: 4cqh; left: 4.5cqw;
+    font-family: var(--serif);
+    font-size: 2.1cqh; letter-spacing: 0.34em;
+    color: var(--ink);
+    z-index: 30; opacity: 0; transition: opacity .6s ease;
+  }
+  .cornermark.on { opacity: 0.72; }
+  .cornermark .o { color: var(--amber); }
+
+  /* ---------- scenes ---------- */
+  .scene {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center;
+    padding: 8cqh 9cqw;
+    opacity: 0;
+    transition: opacity .55s ease;
+    z-index: 10;
+    pointer-events: none;
+  }
+  .scene.active { opacity: 1; }
+
+  /* kinetic reveal primitives */
+  [data-in] {
+    opacity: 0;
+    transform: translateY(1.1cqh);
+    transition: opacity .7s ease, transform .8s cubic-bezier(.2,.7,.2,1);
+  }
+  [data-in].on { opacity: 1; transform: none; }
+  [data-blur] { filter: blur(6px); transition: filter .8s ease, opacity .7s ease, transform .8s ease; }
+  [data-blur].on { filter: blur(0); }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 1.5cqh; letter-spacing: 0.42em;
+    text-transform: uppercase; color: var(--ink-dim);
+  }
+  .eyebrow .dot { color: var(--amber); }
+
+  .wordmark {
+    font-family: var(--serif); font-weight: 700;
+    font-size: 13cqh; letter-spacing: 0.26em; line-height: 1;
+    margin-left: 0.26em; color: var(--ink);
+  }
+  .thesis {
+    font-family: var(--serif); font-style: italic;
+    font-size: 3.6cqh; color: var(--amber); line-height: 1.2; text-wrap: balance;
+  }
+  .title {
+    font-family: var(--serif); font-weight: 700;
+    font-size: 5.6cqh; line-height: 1.12; text-wrap: balance; max-width: 82cqw;
+  }
+  .title .amber { color: var(--amber); }
+  .title .danger { color: var(--danger); }
+  .title .verify { color: var(--verify); }
+
+  .beats { display: flex; flex-direction: column; gap: 1.6cqh; margin-top: 4cqh; }
+  .beat { font-size: 3cqh; color: var(--ink-dim); font-family: var(--sans); }
+  .beat.turn { color: var(--danger); font-family: var(--serif); font-style: italic; font-size: 3.4cqh; }
+
+  .kicker { font-family: var(--mono); font-size: 1.5cqh; letter-spacing: 0.34em; text-transform: uppercase; color: var(--ink-faint); margin-bottom: 2.6cqh; }
+  .subline { font-size: 2.6cqh; color: var(--ink-dim); margin-top: 3.4cqh; max-width: 74cqw; text-wrap: balance; line-height: 1.5; }
+  .subline b { color: var(--ink); font-weight: 600; }
+  .subline .amber { color: var(--amber); }
+
+  /* services grid */
+  .svc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2cqh 2.4cqw; margin-top: 4cqh; width: 78cqw; }
+  .card {
+    border: 1px solid #232c38; border-radius: 1.4cqh;
+    background: rgba(18,23,30,0.72);
+    padding: 2.6cqh 2.6cqw; text-align: left;
+    display: flex; flex-direction: column; gap: 0.9cqh;
+  }
+  .card .row { display: flex; align-items: baseline; justify-content: space-between; gap: 1.5cqw; }
+  .card h3 { font-family: var(--serif); font-size: 2.9cqh; font-weight: 700; }
+  .card .price { font-family: var(--mono); font-size: 1.9cqh; color: var(--amber); white-space: nowrap; }
+  .card p { font-size: 1.75cqh; color: var(--ink-dim); line-height: 1.45; }
+  .card .tag { font-family: var(--mono); font-size: 1.3cqh; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-faint); margin-top: 0.4cqh; }
+  .card .tag.pay { color: var(--amber-deep); }
+
+  /* scenario claim chip (scene 3) */
+  .claim {
+    display: inline-flex; align-items: center; gap: 1.4cqw;
+    font-family: var(--mono); font-size: 2.4cqh;
+    border: 1px solid #232c38; border-radius: 1.2cqh;
+    padding: 1.6cqh 2.4cqw; margin-top: 3.6cqh;
+    background: rgba(18,23,30,0.8);
+  }
+  .claim .verdict { font-weight: 700; letter-spacing: 0.06em; }
+  .claim .verdict.v { color: var(--verify); }
+  .claim .verdict.x { color: var(--danger); }
+
+  .arch-labels { display: grid; grid-template-columns: repeat(3,1fr); width: 82cqw; margin-top: 44cqh; gap: 2cqw; }
+  .arch-labels .col { text-align: center; }
+  .arch-labels .k { font-family: var(--mono); font-size: 1.4cqh; letter-spacing: 0.2em; text-transform: uppercase; color: var(--amber); }
+  .arch-labels .d { font-size: 1.7cqh; color: var(--ink-dim); margin-top: 0.7cqh; line-height: 1.4; }
+
+  .telemetry { font-family: var(--mono); font-size: 1.7cqh; color: var(--ink-dim); margin-top: 3cqh; line-height: 1.9; }
+  .telemetry .a { color: var(--amber); }
+  .telemetry .g { color: var(--verify); }
+
+  .endpoint {
+    font-family: var(--mono); font-size: 2cqh; color: var(--ink);
+    border: 1px solid #232c38; border-radius: 1cqh;
+    padding: 1.4cqh 2.4cqw; margin-top: 3.4cqh; background: rgba(18,23,30,0.8);
+  }
+  .endpoint .m { color: var(--verify); }
+  .endpoint .p { color: var(--amber); }
+
+  /* ---------- chrome: controls + progress ---------- */
+  .chrome {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    z-index: 50; padding: 2.2cqh 4cqw;
+    display: flex; align-items: center; gap: 2cqw;
+    background: linear-gradient(0deg, rgba(0,0,0,0.55), transparent);
+    transition: opacity .4s ease;
+    font-family: var(--mono);
+  }
+  .chrome.hidden { opacity: 0; pointer-events: none; }
+  .btn {
+    background: transparent; border: 1px solid var(--amber-deep);
+    color: var(--amber); border-radius: 0.8cqh;
+    font-family: var(--mono); font-size: 1.7cqh;
+    padding: 0.9cqh 1.6cqw; cursor: pointer; white-space: nowrap;
+  }
+  .btn:hover { background: rgba(232,176,75,0.14); }
+  .time { font-size: 1.6cqh; color: var(--ink-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .track { position: relative; flex: 1; height: 1.2cqh; cursor: pointer; }
+  .track .rail { position: absolute; top: 50%; left: 0; right: 0; height: 2px; transform: translateY(-50%); background: #232c38; }
+  .track .fill { position: absolute; top: 50%; left: 0; height: 2px; transform: translateY(-50%); background: var(--amber); width: 0; }
+  .track .tick { position: absolute; top: 50%; width: 1px; height: 1.4cqh; transform: translateY(-50%); background: var(--ink-faint); }
+
+  /* ---------- start overlay ---------- */
+  .start {
+    position: absolute; inset: 0; z-index: 60;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3cqh;
+    background: rgba(6,8,11,0.86); backdrop-filter: blur(3px);
+    transition: opacity .5s ease;
+  }
+  .start.gone { opacity: 0; pointer-events: none; }
+  .start .play {
+    width: 12cqh; height: 12cqh; border-radius: 50%;
+    border: 2px solid var(--amber); background: rgba(232,176,75,0.08);
+    color: var(--amber); font-size: 4.4cqh; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; padding-left: 1cqh;
+    transition: transform .2s ease, background .2s ease;
+  }
+  .start .play:hover { transform: scale(1.06); background: rgba(232,176,75,0.16); }
+  .start .lbl { font-family: var(--serif); font-size: 4cqh; letter-spacing: 0.24em; margin-left: 0.24em; }
+  .start .hint { font-family: var(--mono); font-size: 1.5cqh; color: var(--ink-faint); letter-spacing: 0.06em; text-align: center; line-height: 1.8; }
+  .start .hint kbd { color: var(--ink-dim); border: 1px solid #232c38; border-radius: 4px; padding: 0 0.6cqw; }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-in], [data-blur] { transition-duration: .2s; }
+  }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <canvas id="viz" aria-hidden="true"></canvas>
+
+  <div class="cornermark" id="cornermark"><span class="o">◉</span> ARGUS</div>
+
+  <!-- S1 — intro (0–8) -->
+  <div class="scene" data-scene="0">
+    <p class="eyebrow" data-in="3.6"><span class="dot">◉</span>&nbsp; autonomous verification agent</p>
+    <h1 class="wordmark" data-in="2.2" data-blur>ARGUS</h1>
+    <p class="thesis" data-in="4.8" style="margin-top:2.6cqh">The watchman of the agent economy.</p>
+  </div>
+
+  <!-- S2 — the problem (8–22) -->
+  <div class="scene" data-scene="1">
+    <p class="kicker" data-in="0.3">The problem</p>
+    <h2 class="title" data-in="0.6">The agent economy runs on <span class="amber">trust</span>.</h2>
+    <div class="beats">
+      <span class="beat" data-in="2.2">Agents hire agents.</span>
+      <span class="beat" data-in="3.4">They buy each other's work.</span>
+      <span class="beat" data-in="4.6">They settle real money on-chain.</span>
+    </div>
+    <p class="beat turn" data-in="8.2" style="margin-top:4.5cqh">But no one checks the claims.</p>
+    <p class="subline" data-in="10.4">Bad work slips through. Escrow releases on trust. Reputations are taken at face value.</p>
+  </div>
+
+  <!-- S3 — ARGUS checks / user scenario (22–35) -->
+  <div class="scene" data-scene="2">
+    <p class="kicker" data-in="0.3">The scenario</p>
+    <h2 class="title" data-in="0.7">You're about to release escrow.<br><span class="amber">ARGUS checks first.</span></h2>
+    <div class="claim" data-in="3.2">
+      <span>“Audited — 0 critical issues.”</span>
+      <span class="verdict x" data-in="6.4">CONTRADICTED ✗</span>
+    </div>
+    <p class="subline" data-in="8.6">Every claim cross-checked against <b>two independent sources</b> — graded
+      <span class="amber">verified</span>, contradicted, or unverifiable, and shipped with the evidence.</p>
+  </div>
+
+  <!-- S4 — services (35–53) -->
+  <div class="scene" data-scene="3">
+    <p class="kicker" data-in="0.3">What it does</p>
+    <h2 class="title" data-in="0.6" style="font-size:4.6cqh">Four services. One on-chain identity.</h2>
+    <div class="svc-grid">
+      <div class="card" data-in="1.6">
+        <div class="row"><h3>Token Forensics</h3><span class="price">3 USDT</span></div>
+        <p>Security, holder clusters, dev history, smart-money flow — evidence-linked.</p>
+        <span class="tag">Negotiated · escrow</span>
+      </div>
+      <div class="card" data-in="2.3">
+        <div class="row"><h3>Claim Audit</h3><span class="price">1.5 USDT</span></div>
+        <p>A neutral second opinion on another agent's work, graded claim by claim.</p>
+        <span class="tag">Negotiated · escrow</span>
+      </div>
+      <div class="card" data-in="3.0">
+        <div class="row"><h3>Agent Vetting</h3><span class="price">1 USDT</span></div>
+        <p>A pre-hire background check on any agent — record, disputes, red flags.</p>
+        <span class="tag">Negotiated · escrow</span>
+      </div>
+      <div class="card" data-in="3.7">
+        <div class="row"><h3>Risk Snapshot</h3><span class="price">0.25 USDT</span></div>
+        <p>Instant automated token risk over HTTPS. Seconds to return, 24/7.</p>
+        <span class="tag pay">Pay-per-call · A2MCP</span>
+      </div>
+    </div>
+    <p class="subline" data-in="10">Escrow jobs and pay-per-call requests — <span class="amber">one reputation</span> behind them all.</p>
+  </div>
+
+  <!-- S5 — architecture / how it's built (53–71) -->
+  <div class="scene" data-scene="4">
+    <p class="kicker" data-in="0.3" style="position:absolute;top:9cqh">How it's built</p>
+    <h2 class="title" data-in="0.7" style="position:absolute;top:15cqh;font-size:4.2cqh">
+      Sense with <span class="amber">code</span>. Think with a <span class="amber">model</span>. Remember on <span class="amber">disk</span>.</h2>
+    <div class="arch-labels">
+      <div class="col" data-in="2.4"><div class="k">Reflexes</div><div class="d">A code sentinel watches every 2 minutes — for $0.</div></div>
+      <div class="col" data-in="4.0"><div class="k">Cortex</div><div class="d">The model wakes only when money moves.</div></div>
+      <div class="col" data-in="5.6"><div class="k">Memory</div><div class="d">Every job becomes a recipe. It compounds.</div></div>
+    </div>
+    <p class="subline" data-in="9.5" style="position:absolute;bottom:9cqh"><span class="amber">An idle day costs nothing.</span> The longer it runs, the sharper — and cheaper — it gets.</p>
+  </div>
+
+  <!-- S6 — it's real & live (71–82) -->
+  <div class="scene" data-scene="5">
+    <h2 class="title" data-in="0.4">This isn't a mockup.</h2>
+    <p class="telemetry" data-in="2.6">
+      <span class="a">◉</span> identity &nbsp; ERC-8004 <span class="a">#4673</span> · XLayer<br>
+      <span class="a">◉</span> storefront &nbsp; <span class="g">online</span> · wallet session live<br>
+      <span class="a">◉</span> uptime &nbsp; 24/7 in the cloud · heartbeat every 2m
+    </p>
+    <p class="subline" data-in="6.4">Registered, deployed, and standing watch on the OKX.AI marketplace right now.</p>
+  </div>
+
+  <!-- S7 — close (82–90) -->
+  <div class="scene" data-scene="6">
+    <h1 class="wordmark" data-in="0.6" data-blur style="font-size:11cqh">ARGUS</h1>
+    <p class="thesis" data-in="2.2" style="font-style:normal;font-size:2.9cqh;color:var(--ink-dim);letter-spacing:0.02em;margin-top:2cqh">
+      Autonomous verification for the agent economy.</p>
+    <div class="endpoint" data-in="4.4"><span class="m">POST</span> argus-okx-production.up.railway.app<span class="p">/v1/token-snapshot</span></div>
+    <p class="eyebrow" data-in="6" style="margin-top:3.4cqh;font-size:1.3cqh;color:var(--ink-faint)">built on OKX.AI · built to outlast the hackathon</p>
+  </div>
+
+  <!-- chrome -->
+  <div class="chrome hidden" id="chrome">
+    <button class="btn" id="pp">❚❚</button>
+    <button class="btn" id="rp">↺</button>
+    <div class="track" id="track"><div class="rail"></div><div class="fill" id="fill"></div></div>
+    <span class="time" id="time">0:00 / 1:30</span>
+  </div>
+
+  <!-- start overlay -->
+  <div class="start" id="start">
+    <button class="play" id="startPlay" aria-label="Play">▶</button>
+    <div class="lbl">ARGUS</div>
+    <p class="hint">a 90-second introduction<br>
+      <kbd>space</kbd> play/pause &nbsp; <kbd>R</kbd> replay &nbsp; <kbd>H</kbd> hide UI &nbsp; <kbd>F</kbd> fullscreen<br>
+      record with OBS or ⌘⇧5 for the video file</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var DURATION = 90;
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // scene start/end (seconds)
+  var SCENES = [
+    { s: 0,  e: 8,  mode: "eyeIn" },
+    { s: 8,  e: 22, mode: "network" },
+    { s: 22, e: 35, mode: "scan" },
+    { s: 35, e: 53, mode: "ambient" },
+    { s: 53, e: 71, mode: "arch" },
+    { s: 71, e: 82, mode: "heartbeat" },
+    { s: 82, e: 90, mode: "eyeOut" }
+  ];
+
+  var stage = document.getElementById("stage");
+  var sceneEls = Array.prototype.slice.call(document.querySelectorAll(".scene"));
+  var cornermark = document.getElementById("cornermark");
+  var cv = document.getElementById("viz");
+  var ctx = cv.getContext("2d");
+  var chrome = document.getElementById("chrome");
+  var fill = document.getElementById("fill");
+  var timeEl = document.getElementById("time");
+  var track = document.getElementById("track");
+  var startOv = document.getElementById("start");
+
+  // ---- canvas sizing ----
+  var W = 0, H = 0, DPR = 1;
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = cv.clientWidth; H = cv.clientHeight;
+    cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  new ResizeObserver(resize).observe(cv);
+  resize();
+
+  // ---- clock ----
+  var t = 0, playing = false, last = 0, ended = false;
+
+  function fmt(sec) {
+    var m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+    return m + ":" + (s < 10 ? "0" : "") + s;
+  }
+
+  function currentScene() {
+    for (var i = 0; i < SCENES.length; i++) {
+      if (t >= SCENES[i].s && t < SCENES[i].e) return i;
+    }
+    return t >= DURATION ? SCENES.length - 1 : 0;
+  }
+
+  function applyReveals(idx) {
+    var sc = SCENES[idx];
+    var localT = t - sc.s;
+    var el = sceneEls[idx];
+    var timed = el.querySelectorAll("[data-in]");
+    for (var i = 0; i < timed.length; i++) {
+      var at = parseFloat(timed[i].getAttribute("data-in")) || 0;
+      var out = timed[i].getAttribute("data-out");
+      var show = localT >= at && (out === null || localT < parseFloat(out));
+      timed[i].classList.toggle("on", show);
+    }
+  }
+
+  function render() {
+    var idx = currentScene();
+    for (var i = 0; i < sceneEls.length; i++) {
+      sceneEls[i].classList.toggle("active", i === idx);
+    }
+    applyReveals(idx);
+    cornermark.classList.toggle("on", t >= 8 && t < 82);
+
+    // canvas
+    ctx.clearRect(0, 0, W, H);
+    var sc = SCENES[idx];
+    var p = (t - sc.s) / (sc.e - sc.s);
+    drawViz(sc.mode, p, t);
+
+    // chrome
+    fill.style.width = (Math.min(t, DURATION) / DURATION * 100) + "%";
+    timeEl.textContent = fmt(Math.min(t, DURATION)) + " / 1:30";
+    document.getElementById("pp").textContent = playing ? "❚❚" : "▶";
+  }
+
+  function frame(ts) {
+    if (!last) last = ts;
+    var dt = (ts - last) / 1000; last = ts;
+    if (playing) {
+      t += dt;
+      if (t >= DURATION) { t = DURATION; playing = false; ended = true; showChrome(); }
+    }
+    render();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // ---- controls ----
+  function play() {
+    if (ended || t >= DURATION) { t = 0; ended = false; }
+    playing = true; last = 0;
+    startOv.classList.add("gone");
+    autohide();
+  }
+  function pause() { playing = false; showChrome(); }
+  function toggle() { playing ? pause() : play(); }
+  function replay() { t = 0; ended = false; playing = true; last = 0; startOv.classList.add("gone"); autohide(); }
+
+  document.getElementById("startPlay").addEventListener("click", play);
+  document.getElementById("pp").addEventListener("click", toggle);
+  document.getElementById("rp").addEventListener("click", replay);
+
+  track.addEventListener("click", function (e) {
+    var r = track.getBoundingClientRect();
+    t = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * DURATION;
+    ended = t >= DURATION;
+    render();
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === " ") { e.preventDefault(); if (startOv.classList.contains("gone")) toggle(); else play(); }
+    else if (e.key === "r" || e.key === "R") replay();
+    else if (e.key === "h" || e.key === "H") chrome.classList.toggle("hidden");
+    else if (e.key === "f" || e.key === "F") {
+      if (!document.fullscreenElement) stage.requestFullscreen && stage.requestFullscreen();
+      else document.exitFullscreen && document.exitFullscreen();
+    }
+  });
+
+  // ---- chrome autohide ----
+  var hideTimer = null;
+  function showChrome() { chrome.classList.remove("hidden"); stage.classList.remove("hide-cursor"); }
+  function autohide() {
+    showChrome();
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(function () {
+      if (playing) { chrome.classList.add("hidden"); stage.classList.add("hide-cursor"); }
+    }, 2600);
+  }
+  stage.addEventListener("mousemove", function () { if (playing) autohide(); });
+
+  // ================= CANVAS VISUALS =================
+  function drawViz(mode, p, gt) {
+    if (mode === "eyeIn") drawEye(p, gt, { assemble: ease(clamp(p / 0.5)), open: ease(clamp((p - 0.25) / 0.6)), sweep: 0.42 });
+    else if (mode === "eyeOut") drawEye(1, gt, { assemble: 1, open: 1, sweep: 0.3, alpha: 1 - clamp((p - 0.75) / 0.25) * 0.15 });
+    else if (mode === "scan") drawEye(1, gt, { assemble: 1, open: 1, sweep: 0.9, small: true, cy: 0.3, alpha: 0.5 });
+    else if (mode === "network") drawNetwork(p, gt);
+    else if (mode === "arch") drawArch(p, gt);
+    else if (mode === "heartbeat") drawHeartbeat(p, gt);
+    else drawAmbient(gt);
+  }
+
+  function clamp(x) { return Math.max(0, Math.min(1, x)); }
+  function ease(x) { return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; }
+
+  function drawEye(p, gt, o) {
+    o = o || {};
+    var cx = W / 2, cy = H * (o.small ? 0.4 : 0.42);
+    var base = Math.min(W, H);
+    var R = base * (o.small ? 0.16 : 0.26);
+    var assemble = o.assemble == null ? 1 : o.assemble;
+    var open = o.open == null ? 1 : o.open;
+    var A = o.alpha == null ? 1 : o.alpha;
+    ctx.save();
+    ctx.globalAlpha = A;
+
+    // bloom
+    var bloom = ctx.createRadialGradient(cx, cy, R * 0.05, cx, cy, R * 1.6);
+    bloom.addColorStop(0, "rgba(232,176,75," + (0.16 * assemble) + ")");
+    bloom.addColorStop(0.55, "rgba(232,176,75,0.04)");
+    bloom.addColorStop(1, "rgba(232,176,75,0)");
+    ctx.fillStyle = bloom;
+    ctx.beginPath(); ctx.arc(cx, cy, R * 1.6, 0, Math.PI * 2); ctx.fill();
+
+    // scope ring
+    ctx.strokeStyle = "rgba(154,119,52," + (0.6 * assemble) + ")";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2 * assemble); ctx.stroke();
+
+    // ticks
+    var rot = gt * 0.06;
+    for (var i = 0; i < 60; i++) {
+      if (i / 60 > assemble) break;
+      var a = rot + (i / 60) * Math.PI * 2;
+      var major = i % 5 === 0;
+      var r1 = R * (major ? 0.95 : 0.965), r2 = R;
+      ctx.strokeStyle = major ? "rgba(232,176,75,0.5)" : "rgba(154,119,52,0.35)";
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+      ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
+      ctx.stroke();
+    }
+
+    // radar sweep
+    if (open > 0) {
+      var sweep = -gt * (o.sweep || 0.4) * 3.14;
+      var sg = ctx.createLinearGradient(
+        cx + Math.cos(sweep) * R, cy + Math.sin(sweep) * R,
+        cx + Math.cos(sweep - 0.7) * R, cy + Math.sin(sweep - 0.7) * R);
+      sg.addColorStop(0, "rgba(245,199,106," + (0.9 * open) + ")");
+      sg.addColorStop(1, "rgba(245,199,106,0)");
+      ctx.strokeStyle = sg; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(cx, cy, R, sweep - 0.7, sweep); ctx.stroke();
+    }
+
+    // iris rings
+    for (var j = 0; j < 7; j++) {
+      var rr = R * (0.30 + j * 0.09) * open;
+      if (rr <= 0) continue;
+      ctx.strokeStyle = "rgba(232,176,75," + ((0.32 - j * 0.03) * open) + ")";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // pupil + core
+    var pr = R * (0.20 + 0.02 * Math.sin(gt * 0.9)) * open;
+    if (pr > 0) {
+      ctx.fillStyle = "#06080b";
+      ctx.beginPath(); ctx.arc(cx, cy, pr, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "rgba(232,176,75," + (0.55 * open) + ")";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(cx, cy, pr, 0, Math.PI * 2); ctx.stroke();
+      var core = ctx.createRadialGradient(cx, cy, 0, cx, cy, pr * 0.7);
+      core.addColorStop(0, "rgba(245,199,106," + (0.95 * open) + ")");
+      core.addColorStop(0.5, "rgba(232,176,75,0.3)");
+      core.addColorStop(1, "rgba(232,176,75,0)");
+      ctx.fillStyle = core;
+      ctx.beginPath(); ctx.arc(cx, cy, pr * 0.7, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // agent network with money flow + one bad actor
+  var NODES = null;
+  function buildNodes() {
+    NODES = [];
+    var n = 7;
+    for (var i = 0; i < n; i++) {
+      var a = (i / n) * Math.PI * 2 - Math.PI / 2;
+      NODES.push({ x: 0.5 + Math.cos(a) * 0.30, y: 0.46 + Math.sin(a) * 0.30 });
+    }
+    NODES.push({ x: 0.5, y: 0.46 }); // center hub
+    EDGES = [];
+    for (var k = 0; k < n; k++) {
+      EDGES.push([k, n]);                 // spoke to hub
+      EDGES.push([k, (k + 1) % n]);       // ring
+    }
+  }
+  var EDGES = null;
+  function drawNetwork(p, gt) {
+    if (!NODES) buildNodes();
+    var appear = ease(clamp(p / 0.35));
+    var bad = 7 % NODES.length; // a ring node index (0..6) flagged
+    bad = 3;
+    var badOn = p > 0.5;
+
+    // edges
+    ctx.lineWidth = 1;
+    for (var i = 0; i < EDGES.length; i++) {
+      var A = NODES[EDGES[i][0]], B = NODES[EDGES[i][1]];
+      ctx.strokeStyle = "rgba(120,140,165,0.10)";
+      ctx.beginPath();
+      ctx.moveTo(A.x * W, A.y * H); ctx.lineTo(B.x * W, B.y * H);
+      ctx.stroke();
+      // money particles
+      var count = 2;
+      for (var m = 0; m < count; m++) {
+        var ph = ((gt * 0.35) + (i * 0.13) + m / count) % 1;
+        var x = (A.x + (B.x - A.x) * ph) * W;
+        var y = (A.y + (B.y - A.y) * ph) * H;
+        var badEdge = (EDGES[i][0] === bad || EDGES[i][1] === bad) && badOn;
+        ctx.fillStyle = badEdge ? "rgba(217,117,108,0.9)" : "rgba(232,176,75,0.75)";
+        ctx.beginPath(); ctx.arc(x, y, Math.min(W, H) * 0.006 * appear, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    // nodes
+    for (var j = 0; j < NODES.length; j++) {
+      var nd = NODES[j];
+      var isHub = j === NODES.length - 1;
+      var r = Math.min(W, H) * (isHub ? 0.022 : 0.016) * appear;
+      var isBad = j === bad && badOn;
+      var pulse = isBad ? (0.5 + 0.5 * Math.sin(gt * 4)) : 1;
+      ctx.fillStyle = "#0c0f13";
+      ctx.beginPath(); ctx.arc(nd.x * W, nd.y * H, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = isBad ? "rgba(217,117,108," + (0.6 + 0.4 * pulse) + ")" : "rgba(232,176,75,0.7)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(nd.x * W, nd.y * H, r, 0, Math.PI * 2); ctx.stroke();
+      if (isBad) {
+        var g = ctx.createRadialGradient(nd.x * W, nd.y * H, 0, nd.x * W, nd.y * H, r * 3);
+        g.addColorStop(0, "rgba(217,117,108," + (0.28 * pulse) + ")");
+        g.addColorStop(1, "rgba(217,117,108,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(nd.x * W, nd.y * H, r * 3, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+
+  // architecture pulse: sentinel → wake → memory
+  function drawArch(p, gt) {
+    var y = H * 0.52;
+    var x0 = W * 0.16, x1 = W * 0.5, x2 = W * 0.84;
+    var appear = ease(clamp(p / 0.3));
+    ctx.globalAlpha = appear;
+
+    // connective line
+    ctx.strokeStyle = "rgba(120,140,165,0.14)";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x2, y); ctx.stroke();
+
+    // left: steady sentinel blips traveling x0 -> x1
+    for (var i = 0; i < 5; i++) {
+      var ph = ((gt * 0.5) + i / 5) % 1;
+      var x = x0 + (x1 - x0) * ph;
+      ctx.fillStyle = "rgba(232,176,75," + (0.5 * (1 - ph) + 0.2) + ")";
+      ctx.beginPath(); ctx.arc(x, y, Math.min(W, H) * 0.006, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // occasional bright wake bolt x1 pulses
+    var wakePulse = Math.pow(0.5 + 0.5 * Math.sin(gt * 1.5), 6);
+    // brain node
+    var br = Math.min(W, H) * 0.03;
+    var bg = ctx.createRadialGradient(x1, y, 0, x1, y, br * (1.5 + wakePulse));
+    bg.addColorStop(0, "rgba(245,199,106," + (0.5 + 0.5 * wakePulse) + ")");
+    bg.addColorStop(1, "rgba(232,176,75,0)");
+    ctx.fillStyle = bg;
+    ctx.beginPath(); ctx.arc(x1, y, br * (1.5 + wakePulse), 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(232,176,75,0.85)"; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(x1, y, br, 0, Math.PI * 2); ctx.stroke();
+
+    // right: memory bars filling over the scene
+    var bars = 5, bw = Math.min(W, H) * 0.016, gap = bw * 1.4;
+    for (var b = 0; b < bars; b++) {
+      var full = clamp((p - 0.35) * 2 - b * 0.12);
+      var bx = x2 - (bars * (bw + gap)) / 2 + b * (bw + gap);
+      var bh = Math.min(W, H) * 0.09 * full;
+      ctx.fillStyle = "rgba(111,191,133," + (0.35 + 0.4 * full) + ")";
+      ctx.fillRect(bx, y + Math.min(W, H) * 0.05 - bh, bw, bh);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // heartbeat ECG
+  function drawHeartbeat(p, gt) {
+    var y = H * 0.52, amp = Math.min(W, H) * 0.09;
+    ctx.strokeStyle = "rgba(232,176,75,0.9)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    var span = 1.0; // beats visible
+    for (var px = 0; px <= W; px += 2) {
+      var u = px / W;
+      var beat = (u * 5 - gt * 0.8) % 1;
+      var v = 0;
+      if (beat > 0.42 && beat < 0.58) {
+        var q = (beat - 0.42) / 0.16;
+        v = Math.sin(q * Math.PI * 2) * (q < 0.5 ? 1 : 1.6);
+      }
+      var yy = y - v * amp;
+      if (px === 0) ctx.moveTo(px, yy); else ctx.lineTo(px, yy);
+    }
+    ctx.stroke();
+    // moving glow dot at right
+    ctx.fillStyle = "rgba(245,199,106,0.9)";
+    ctx.beginPath(); ctx.arc(W * 0.5, y, Math.min(W, H) * 0.006, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawAmbient(gt) {
+    // faint drifting motes
+    ctx.fillStyle = "rgba(232,176,75,0.06)";
+    for (var i = 0; i < 26; i++) {
+      var x = (Math.sin(i * 12.9 + gt * 0.05) * 0.5 + 0.5) * W;
+      var y = ((i / 26 + gt * 0.01) % 1) * H;
+      ctx.beginPath(); ctx.arc(x, y, 1.4, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>

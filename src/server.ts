@@ -64,6 +64,15 @@ function broadcast(event: ServerEvent): void {
 // ---------------------------------------------------------------------------
 // Brain execution
 // ---------------------------------------------------------------------------
+/** Display label for the wake badge — the model the ACTIVE provider will
+ *  actually run, not just the Anthropic tier constant `model` was chosen from.
+ *  `model` still picks the Claude-path tier (opus/sonnet/haiku) when Claude
+ *  is the active provider; on the OpenAI path Codex always runs
+ *  CONFIG.openaiModel regardless of that tier (see brain.ts runViaCodex). */
+function wakeModelLabel(model: string): string {
+  return activeProvider() === "openai" ? CONFIG.openaiModel : model;
+}
+
 async function executeTurn(
   source: TurnSource,
   prompt: string,
@@ -80,7 +89,7 @@ async function executeTurn(
     type: "turn_start",
     source,
     prompt: source === "chat" ? prompt : undefined,
-    model: opts.model ?? CONFIG.model,
+    model: wakeModelLabel(opts.model ?? CONFIG.model),
     reasons: opts.reasons,
   });
   try {

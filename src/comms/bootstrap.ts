@@ -8,10 +8,11 @@
  * The daemon needs an AI provider for each inbound envelope's spawned session.
  * Default is `codex` (OpenAI Codex CLI, headless via `codex exec`, reads
  * AGENTS.md — OPENAI_API_KEY required); set OKX_A2A_AI_PROVIDER=claude to run
- * Claude Code instead (reads CLAUDE.md — ANTHROPIC_API_KEY required). Either
- * way this is independent of the Agent SDK brain in agent/brain.ts, which
- * always runs on Claude and only needs funding for proactive sentinel wakes,
- * not for answering inbound A2A chat.
+ * Claude Code instead (reads CLAUDE.md — ANTHROPIC_API_KEY required). This
+ * setting is independent of ARGUS_BRAIN_PROVIDER in agent/brain.ts, which
+ * governs the proactive sentinel brain (also provider-agnostic, OpenAI/Codex
+ * primary with Anthropic/Claude as automatic fallback) — the two providers
+ * are chosen separately and don't have to match.
  */
 import { execFile } from "node:child_process";
 import { CONFIG } from "../config.js";
