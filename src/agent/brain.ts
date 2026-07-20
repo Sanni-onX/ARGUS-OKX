@@ -114,12 +114,20 @@ function runViaCodex(prompt: string, opts: BrainTurnOptions): Promise<BrainTurnR
       },
       (error, stdout, stderr) => {
         const out = String(stdout ?? "").trim();
+        const errTail = String(stderr ?? "").trim().slice(-600);
         if (error && !out) {
-          const detail = (String(stderr ?? "").trim() || error.message).slice(-600);
-          reject(new Error("codex exec failed: " + detail));
+          reject(new Error("codex exec failed: " + (errTail || error.message).slice(-600)));
           return;
         }
-        opts.onText?.(out || "(codex completed with no text output)");
+        if (out) {
+          opts.onText?.(out);
+        } else {
+          // Ran clean but emitted nothing on stdout — surface stderr so an empty
+          // reply is diagnosable instead of a silent blank.
+          opts.onText?.(
+            errTail ? `(codex produced no stdout — stderr tail: ${errTail})` : "(codex completed with no text output)",
+          );
+        }
         resolve({ finalText: out });
       },
     );

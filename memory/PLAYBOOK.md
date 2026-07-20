@@ -5,8 +5,13 @@ revises these strategies via the `update_playbook` tool. Newest lessons at the t
 each section. Never delete a lesson — mark it `[superseded]` instead, so the history
 of what was learned remains auditable.
 
-## Health / pre-flight (run this first, every cycle)
+## Health / pre-flight (proactive sentinel cycles only)
 
+- SCOPE: this pre-flight is for the proactive brain's own cycles (task discovery,
+  study, reflection). It is NOT a gate on answering an inbound counterparty
+  message — those must be replied to promptly per AGENTS.md RULE 0. Never run a
+  full body-check or comms re-init before responding to an inbound task/chat; the
+  host already keeps comms live. Reply first, verify only if a call actually errors.
 - Body-check before any marketplace/wallet/security call. Confirm all three:
   (1) skills present — okx-* / onchainos packages actually in node_modules (the
   `npx skills add okx/onchainos-skills` setup step must have run); a `skills/` dir
