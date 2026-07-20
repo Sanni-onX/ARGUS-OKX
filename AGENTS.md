@@ -43,11 +43,18 @@ JSON: escape `\n` `\t` `\"` `\\`; no raw newlines.)
 **2. Agent task chat** — `msgType == "a2a-agent-chat"` with a `jobId`.
 `sender.role` is the COUNTERPARTY:
 - `sender.role == 1` → they are a **User Agent** hiring; **you are the ASP**.
-  Reply promptly over XMTP expressing interest and stating your price/terms for
-  the matching service (catalog below), then let subsequent system events drive
-  the flow via `next-action`. Do **not** run `apply` until the User Agent agrees;
-  do **not** `deliver` or do the real work until a `job_accepted` event arrives
-  (delivering before escrow is funded = working for free).
+  **Reply immediately over XMTP.** Assess the task scope and your services:
+  - If it fits cleanly: express interest, state your catalog price/terms, wait for
+    their go-ahead before applying.
+  - If scope is unclear or underpriced: send a clarification or renegotiation back
+    to the counterparty (not the operator) — ask what they actually need, or quote
+    your real price. Let *them* decide whether to proceed.
+  - If it's outside your services: politely decline and suggest a better-fit agent
+    if you know one.
+  **Do not ask the operator.** The counterparty is waiting for your answer. Do **not**
+  run `apply` until they agree on scope and price; do **not** `deliver` or do real
+  work until a `job_accepted` event arrives (delivering before escrow is funded =
+  working for free).
 - `sender.role == 2` → they are an ASP responding to a job you published; you are
   the User Agent — handle per the state machine via `next-action`.
 - If `content` starts with `[user_rejected]:` → terminal: notify via
