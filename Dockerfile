@@ -11,7 +11,14 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 ENV PATH="/root/.local/bin:${PATH}"
 RUN curl -sSL https://raw.githubusercontent.com/okx/onchainos-skills/main/install.sh | sh \
-  && onchainos --version
+  && onchainos --version \
+  # Symlink onchainos onto the standard system PATH. Codex spawns its shell
+  # commands with /bin/bash whose PATH is /usr/local/bin:/usr/bin:/bin and does
+  # NOT include /root/.local/bin — so codex sessions (our brain AND the okx-a2a
+  # daemon's inbound handlers) get "onchainos: command not found" and can't run
+  # any marketplace action. The symlink makes it resolvable everywhere.
+  && ln -sf "$(command -v onchainos)" /usr/local/bin/onchainos \
+  && /usr/local/bin/onchainos --version
 
 # A2A comms runtime (XMTP daemon) + both CLI AI providers it can drive:
 # Claude Code (Agent SDK's engine; ANTHROPIC_API_KEY) and OpenAI Codex (the
