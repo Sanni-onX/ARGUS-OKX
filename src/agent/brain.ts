@@ -101,7 +101,7 @@ function runViaCodex(prompt: string, opts: BrainTurnOptions): Promise<BrainTurnR
     args.push(prompt);
 
     const timeout = opts.maxTurns ? Math.max(120_000, opts.maxTurns * 8_000) : 300_000;
-    execFile(
+    const child = execFile(
       "codex",
       args,
       {
@@ -131,6 +131,12 @@ function runViaCodex(prompt: string, opts: BrainTurnOptions): Promise<BrainTurnR
         resolve({ finalText: out });
       },
     );
+    // CRITICAL: codex exec, when spawned with an open stdin pipe it never
+    // receives EOF on, blocks forever "Reading additional input from stdin…"
+    // and produces no output — the exact cause of every unresponsive brain wake
+    // and the marketplace "no response, task timed out" rejection. Close stdin
+    // immediately so codex uses only the prompt arg and runs to completion.
+    child.stdin?.end();
   });
 }
 
