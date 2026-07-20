@@ -19,10 +19,16 @@ RUN curl -sSL https://raw.githubusercontent.com/okx/onchainos-skills/main/instal
 # both installed means OKX_A2A_AI_PROVIDER can switch without a rebuild.
 RUN npm install -g @okxweb3/a2a-node@latest @anthropic-ai/claude-code@latest @openai/codex@latest
 
-# Global Codex default model — the cheapest tier (gpt-5.4-mini). Applies to
-# EVERY codex invocation in this container: our brain AND the okx-a2a daemon's
-# spawned inbound-chat sessions. Keeps OpenAI spend low across the board.
-RUN mkdir -p /root/.codex && printf 'model = "gpt-5.4-mini"\n' > /root/.codex/config.toml
+# Global Codex config for EVERY codex invocation in this container: our brain
+# AND the okx-a2a daemon's spawned inbound-chat sessions.
+#   model                  — cheapest tier (gpt-5.4-mini); keeps OpenAI spend low.
+#   model_reasoning_effort — "low": gpt-5.4-mini is a reasoning model and at its
+#     default effort each turn is slow; an agentic session compounds that into
+#     minutes and the marketplace task-response window times out (the exact cause
+#     of the earlier "no response" listing rejection). "low" keeps replies fast
+#     while still enough for the skill-driven task flow.
+#   hide_agent_reasoning   — don't spend tokens/time streaming reasoning summaries.
+RUN mkdir -p /root/.codex && printf 'model = "gpt-5.4-mini"\nmodel_reasoning_effort = "low"\nhide_agent_reasoning = true\n' > /root/.codex/config.toml
 
 WORKDIR /app
 COPY package.json package-lock.json ./
