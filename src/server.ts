@@ -1,6 +1,7 @@
 import http from "node:http";
 import path from "node:path";
 import fs from "node:fs";
+import { spawn } from "node:child_process";
 import express from "express";
 import { WebSocketServer, WebSocket } from "ws";
 import { runBrainTurn, activeProvider } from "./agent/brain.js";
@@ -293,6 +294,47 @@ wss.on("connection", (ws, req) => {
 });
 
 // ---------------------------------------------------------------------------
+// Codex API-key auth. The Codex CLI does NOT authenticate from the
+// OPENAI_API_KEY env var for its /v1/responses transport — it needs a stored
+// credential from `codex login`. Without it every codex call (our brain AND the
+// okx-a2a daemon's spawned inbound sessions) fails "401 Unauthorized" and the
+// agent looks unresponsive. Pipe the key into `codex login --with-api-key` at
+// boot so a single auth.json (in the shared CODEX_HOME) serves every codex
+// invocation. Non-fatal: on failure we log and continue (the brain can still
+// fall back to Anthropic if that's configured with credit).
+async function ensureCodexAuth(): Promise<void> {
+  const key = process.env.OPENAI_API_KEY;
+  if (!key) {
+    console.warn("codex auth: OPENAI_API_KEY not set — skipping codex login (codex calls will 401).");
+    return;
+  }
+  await new Promise<void>((resolve) => {
+    const child = spawn("codex", ["login", "--with-api-key"], {
+      stdio: ["pipe", "pipe", "pipe"],
+      windowsHide: true,
+      shell: process.platform === "win32",
+    });
+    let out = "";
+    child.stdout?.on("data", (d) => (out += String(d)));
+    child.stderr?.on("data", (d) => (out += String(d)));
+    child.on("error", (err) => {
+      console.warn(`codex auth: login spawn failed — ${err.message}`);
+      resolve();
+    });
+    child.on("close", (code) => {
+      console.log(
+        code === 0
+          ? "codex auth: logged in via API key (auth.json written)"
+          : `codex auth: login exited ${code} — ${out.trim().slice(-200)}`,
+      );
+      resolve();
+    });
+    child.stdin?.write(key);
+    child.stdin?.end();
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Boot. In cloud mode (ARGUS_CLOUD=1) the process is the whole agent:
 // wallet session, A2A comms presence, sentinel autostart, storefront, console.
 // ---------------------------------------------------------------------------
@@ -319,6 +361,7 @@ if (CLOUD) {
     console.warn("data-dir persistence check failed:", err instanceof Error ? err.message : err);
   }
 
+  await ensureCodexAuth(); // MUST run before the daemon spawns codex sessions
   await ensureWalletSession(); // fatal without credentials — crash loop beats silent zombie
   const comms = await ensureCommsReady();
   console.log(`comms: ${JSON.stringify(comms.steps)}${comms.detail ? ` — ${comms.detail}` : ""}`);
