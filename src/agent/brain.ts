@@ -76,7 +76,7 @@ export async function runBrainTurn(
       lastErr = err;
       const next = order[i + 1];
       opts.onTool?.(
-        `provider ${p} failed (${err instanceof Error ? err.message.slice(0, 160) : String(err)})` +
+        `provider ${p} failed (${err instanceof Error ? err.message.slice(0, 900) : String(err)})` +
           (next ? ` — falling back to ${next}` : " — no fallback available"),
       );
     }
