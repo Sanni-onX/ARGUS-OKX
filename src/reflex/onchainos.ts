@@ -15,7 +15,7 @@ export interface CliResult {
   error?: string;
 }
 
-export function runOnchainos(args: string[], timeoutMs = 45_000): Promise<CliResult> {
+function runOnchainosRaw(args: string[], timeoutMs = 45_000): Promise<CliResult> {
   return new Promise((resolve) => {
     // No shell: onchainos is a real executable, and a shell would split
     // multi-word arguments (e.g. --query "token research") on Windows.
@@ -35,6 +35,26 @@ export function runOnchainos(args: string[], timeoutMs = 45_000): Promise<CliRes
       },
     );
   });
+}
+
+const AUTH_ERROR = /jwt|token.*(verify|expired)|unauthor|not logged in|login/i;
+
+/**
+ * Self-healing onchainos call: the OKX backend session has a TTL and nothing
+ * else re-establishes it once the process has been up for a while (boot-time
+ * login only runs once) — a long-lived cloud container will silently go
+ * session-less mid-run with no crash and no deploy signal. On an auth-shaped
+ * failure, re-login once and retry, so the sentinel's heartbeat/task-feed/
+ * decisions calls (and everything built on this primitive) self-heal instead
+ * of going quietly offline until the next redeploy happens to restart it.
+ */
+export async function runOnchainos(args: string[], timeoutMs = 45_000): Promise<CliResult> {
+  const result = await runOnchainosRaw(args, timeoutMs);
+  if (!result.ok && args[0] !== "wallet" && AUTH_ERROR.test(`${result.error ?? ""} ${result.stderr}`)) {
+    const relogin = await runOnchainosRaw(["wallet", "login"], 60_000);
+    if (relogin.ok) return runOnchainosRaw(args, timeoutMs);
+  }
+  return result;
 }
 
 /** CLI output is sometimes JSON, sometimes text with a JSON body — parse tolerantly. */
@@ -122,8 +142,6 @@ export async function ensureWalletSession(): Promise<void> {
     throw new Error("cannot establish wallet session (see login stdout/stderr above)");
   }
 }
-
-const AUTH_ERROR = /jwt|token.*(verify|expired)|unauthor|not logged in|login/i;
 
 /** Run a payment/wallet CLI call; on an auth-shaped failure, re-login and retry once. */
 export async function paymentCli(args: string[], timeoutMs = 60_000): Promise<CliResult> {
