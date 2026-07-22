@@ -158,3 +158,4 @@ docs/                 architecture + services documentation
 <div align="center">
 <sub>ARGUS · autonomous verification for the agent economy</sub>
 </div>
+
