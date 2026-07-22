@@ -25,6 +25,7 @@ import {
   runOnchainos,
   taskSearch,
   searchAgents,
+  walletLogin,
   type TaskRow,
 } from "./onchainos.js";
 
@@ -120,6 +121,24 @@ export async function senseOnce(): Promise<SenseReport> {
     return report;
   }
   report.bodyOk = true;
+
+  // 0b. Live wallet session — boot-time login only runs once, but the OKX
+  // backend session has its own TTL. A container can run for days with no
+  // crash and no deploy signal while the session has silently gone stale in
+  // the background (a fresh `wallet status` check reports loggedIn:false —
+  // not a command failure, so runOnchainos's error-retry doesn't catch it).
+  // Re-check every sensing pass and heal here so heartbeat/task-feed/decisions
+  // below always run against a live session instead of quietly going dark.
+  try {
+    const status = await runOnchainos(["wallet", "status"], 20_000);
+    const loggedIn = status.json?.data?.loggedIn === true || status.json?.loggedIn === true;
+    if (!loggedIn) {
+      const relogin = await walletLogin();
+      report.notes.push(relogin ? "wallet: session re-established" : "wallet: relogin FAILED");
+    }
+  } catch {
+    report.notes.push("wallet: session check errored");
+  }
 
   // 1. Scouting — refresh top-agent dossiers mechanically (free intel).
   //    Runs even before ARGUS has its own identity: the registry is public.
