@@ -1,7 +1,7 @@
 import http from "node:http";
 import path from "node:path";
 import fs from "node:fs";
-import { spawn } from "node:child_process";
+import { spawn, execSync } from "node:child_process";
 import express from "express";
 import { WebSocketServer, WebSocket } from "ws";
 import { runBrainTurn, activeProvider } from "./agent/brain.js";
@@ -339,6 +339,19 @@ async function ensureCodexAuth(): Promise<void> {
 // wallet session, A2A comms presence, sentinel autostart, storefront, console.
 // ---------------------------------------------------------------------------
 if (CLOUD) {
+  // Clean up any lingering okx-a2a daemon from a prior run. The daemon's systemd
+  // user service persists across container restarts, so on the second boot it
+  // tries to reinstall an already-installed service and crashes. Kill any stray
+  // process and remove the service so a fresh daemon can start cleanly.
+  try {
+    execSync("pkill -f 'okx-a2a' || true", { stdio: "pipe" });
+    execSync("systemctl --user disable okx-a2a 2>/dev/null || true", { stdio: "pipe" });
+    execSync("rm -rf ~/.config/systemd/user/okx-a2a.service || true", { stdio: "pipe" });
+    execSync("systemctl --user daemon-reload 2>/dev/null || true", { stdio: "pipe" });
+  } catch {
+    // Ignore cleanup errors; the daemon will start fresh anyway.
+  }
+
   // Persistence check — surface whether data survives redeploys. If dataDir is
   // not a mounted volume, scouts/ledger/charges reset every deploy.
   try {
