@@ -70,6 +70,10 @@ interface Snapshot {
   ledgerCountAtReflect: number;
   aspAgentId?: string;
   lastStudyAt?: string;
+  /** Backoff gate for wallet relogin attempts — never retry more than once
+   *  per WALLET_RELOGIN_BACKOFF_MIN, so a persistently broken login can't be
+   *  hammered every 2-minute cycle (risk of tripping backend anti-abuse). */
+  lastWalletReloginAttemptAt?: string;
   /** Recent new-task titles that did NOT match our services — demand-gap signal. */
   unmatchedTitles: string[];
 }
@@ -97,6 +101,10 @@ function saveSnapshot(snap: Snapshot): void {
   fs.mkdirSync(path.dirname(PATHS.senseSnapshot), { recursive: true });
   fs.writeFileSync(PATHS.senseSnapshot, JSON.stringify(snap, null, 2));
 }
+
+/** Minimum minutes between wallet relogin attempts when the session is down —
+ *  prevents hammering a broken login every 2min sensing cycle. */
+const WALLET_RELOGIN_BACKOFF_MIN = 15;
 
 const SCOUT_QUERIES = [
   "token research and due diligence",
@@ -129,12 +137,23 @@ export async function senseOnce(): Promise<SenseReport> {
   // not a command failure, so runOnchainos's error-retry doesn't catch it).
   // Re-check every sensing pass and heal here so heartbeat/task-feed/decisions
   // below always run against a live session instead of quietly going dark.
+  // Backoff-gated: if login itself is broken (e.g. backend demands interactive
+  // verification), retrying every 2min would hammer the login endpoint —
+  // space attempts out instead of spamming.
   try {
     const status = await runOnchainos(["wallet", "status"], 20_000);
     const loggedIn = status.json?.data?.loggedIn === true || status.json?.loggedIn === true;
     if (!loggedIn) {
-      const relogin = await walletLogin();
-      report.notes.push(relogin ? "wallet: session re-established" : "wallet: relogin FAILED");
+      const dueForRetry =
+        !snap.lastWalletReloginAttemptAt ||
+        Date.now() - Date.parse(snap.lastWalletReloginAttemptAt) > WALLET_RELOGIN_BACKOFF_MIN * 60_000;
+      if (dueForRetry) {
+        snap.lastWalletReloginAttemptAt = new Date().toISOString();
+        const relogin = await walletLogin();
+        report.notes.push(relogin ? "wallet: session re-established" : "wallet: relogin FAILED");
+      } else {
+        report.notes.push("wallet: no session (relogin backed off — see operator)");
+      }
     }
   } catch {
     report.notes.push("wallet: session check errored");
