@@ -123,16 +123,8 @@ export async function walletLogin(): Promise<boolean> {
     console.error("wallet login failed:", login.error);
     if (login.stdout.trim()) console.error("  login stdout:", login.stdout.trim().slice(0, 800));
     if (login.stderr.trim()) console.error("  login stderr:", login.stderr.trim().slice(0, 800));
-    return false;
   }
-  const status = await runOnchainos(["wallet", "status"], 30_000);
-  const loggedIn = status.json?.data?.loggedIn === true || status.json?.loggedIn === true;
-  if (!loggedIn) {
-    console.error(
-      "wallet login returned ok but status shows not logged in (possibly interactive OAuth required; OKX backend may have escalated auth requirements)",
-    );
-  }
-  return loggedIn;
+  return login.ok;
 }
 
 export async function ensureWalletSession(): Promise<void> {
